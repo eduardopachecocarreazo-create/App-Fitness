@@ -244,6 +244,19 @@ export function lastAmount(food, foodId) {
   return null;
 }
 
+// Con qué medida mostrar una cantidad guardada en gramos: una porción que dé un número
+// entero o medio, mejor entero y, entre esas, la de menos unidades (150 g de fresas =
+// 1 taza, no 12,5 fresas; 120 g = 10 fresas). Si ninguna encaja, en gramos (unit -1).
+export function pickPortion(portions, g) {
+  const near = (x) => Math.abs(x - Math.round(x)) < 1e-6;
+  const opts = (portions || [])
+    .map((p, i) => ({ unit: i, qty: p.g > 0 ? g / p.g : NaN }))
+    .filter((o) => o.qty > 0 && near(o.qty * 2));
+  if (!opts.length) return { unit: -1, qty: g };
+  opts.sort((x, y) => (near(y.qty) - near(x.qty)) || (x.qty - y.qty));
+  return { unit: opts[0].unit, qty: Math.round(opts[0].qty * 100) / 100 };
+}
+
 // ---------- objetivos del día (plan 5.7) ----------
 // Calorías: las que aceptaste o pusiste a mano; si no, las del perfil. Proteína según tu
 // peso; grasa al menos 0,8 g/kg (o el 25 % de las calorías); carbohidratos, el resto.

@@ -299,6 +299,21 @@ ok(JSON.stringify(F.normalizeFood(JSON.parse(JSON.stringify(fd)))) === JSON.stri
 const pech = F.foodById(fd, 'fd_pechuga_cruda');
 ok(F.foodValues(pech, 150).kcal === 180 && F.foodValues(pech, 150).protein === 33.8, 'pechuga cruda 150 g: 180 kcal y 33,8 g de proteína');
 
+console.log('Comida: porciones por unidad');
+{
+  const fr = F.foodById(fd, 'fd_fresas');
+  ok(fr.portions[0].label === '1 fresa' && fr.portions[0].g === 12, 'fresas: se pueden contar (1 fresa ≈ 12 g)');
+  ok(F.foodById(fd, 'fd_uvas').portions.some((x) => x.label === '1 uva'), 'uvas: también por unidad');
+  const pp = (g) => F.pickPortion(fr.portions, g);
+  ok(pp(120).unit === 0 && pp(120).qty === 10, '120 g de fresas → 10 fresas');
+  ok(pp(150).unit === 1 && pp(150).qty === 1, '150 g de fresas → 1 taza (no 12,5 fresas)');
+  ok(pp(75).unit === 1 && pp(75).qty === 0.5, '75 g → ½ taza');
+  ok(pp(100).unit === -1 && pp(100).qty === 100, '100 g no encaja → en gramos');
+  // Quien ya tenía las fresas sin editar recibe la porción nueva al abrir la app.
+  const old = { ...fd, foods: fd.foods.map((x) => (x.id === 'fd_fresas' ? { ...x, portions: [{ label: '1 taza', g: 150 }] } : x)) };
+  ok(F.foodById(F.normalizeFood(old), 'fd_fresas').portions.length === 2, 'la porción nueva llega a los datos que ya tenías');
+}
+
 console.log('Comida: correcciones de los precargados');
 const stale = { ...fd, foods: fd.foods.map((x) => (x.id === 'fd_huevo' ? { ...x, kcal: 999, archived: true } : x)) };
 const fresh = F.normalizeFood(stale);
@@ -513,6 +528,8 @@ renderWith(bd, <TargetSheet open onClose={noop} />, 'Objetivo de calorías', fd)
 renderWith(bd, <AddFoodSheet open date={D1} slot="almuerzo" onClose={noop} />, 'Añadir a un bloque (con recientes y comidas)', fd);
 renderWith(bd, <AddFoodSheet open date={D1} slot="almuerzo" onClose={noop} />, 'Añadir a un bloque (sin nada aún)');
 renderWith(bd, <AmountSheet open item={{ foodId: 'fd_huevo', g: null }} slot="desayuno" onDone={{ date: D1 }} onClose={noop} />, 'Cantidad: alimento con porciones', fd);
+const frH = renderWith(bd, <AmountSheet open item={{ foodId: 'fd_fresas', g: null }} slot="snack" onDone={{ date: D1 }} onClose={noop} />, 'Cantidad: fresas por unidad', fd);
+ok(frH.includes('1 fresa (12 g)'), 'Cantidad: las fresas tienen la medida "1 fresa"');
 renderWith(bd, <AmountSheet open item={{ foodId: 'fd_pechuga_cruda', g: 150 }} slot="almuerzo" onDone={{ date: D1 }} onClose={noop} />, 'Cantidad: alimento en gramos', fd);
 renderWith(bd, <AmountSheet open item={{ recipeId: 'rc_bandeja_paisa', servings: 1 }} slot="almuerzo" onDone={{ date: D1 }} onClose={noop} />, 'Cantidad: receta', fd);
 renderWith(bd, <AmountSheet open entry={quickE} slot="snack" onDone={{ date: D1 }} onClose={noop} />, 'Editar añadido rápido', fd);

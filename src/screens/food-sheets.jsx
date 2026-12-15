@@ -10,7 +10,7 @@ import {
 import { fmtNum, round } from '../lib/data';
 import {
   SLOTS, slotLabel, norm, foodById, recipeById, foodValues, recipeValues, recipeTotals, recentItems, frequentItems,
-  lastAmount, addItems, updateEntry, removeEntry, applyMeal, mealValues, templateValues, saveFood, saveRecipe,
+  lastAmount, pickPortion, addItems, updateEntry, removeEntry, applyMeal, mealValues, templateValues, saveFood, saveRecipe,
   deleteMeal, deleteTemplate, itemValues,
 } from '../lib/food';
 
@@ -73,8 +73,9 @@ export function AmountSheet({ open, item, entry, slot, onDone, onClose, z = 70 }
       if (portions.length) { setUnit(0); setQty(1); } else { setUnit(-1); setQty(100); }
       return;
     }
-    const i = portions.findIndex((p) => p.g && Math.abs((g / p.g) * 2 - Math.round((g / p.g) * 2)) < 1e-6);
-    if (i >= 0) { setUnit(i); setQty(round(g / portions[i].g, 2)); } else { setUnit(-1); setQty(g); }
+    const pick = pickPortion(portions, g);
+    setUnit(pick.unit);
+    setQty(pick.qty);
   }, [open, src && (src.id || src.foodId || src.recipeId)]);
   if (!open || !src || (!f && !r && !quick)) return null;
 
@@ -118,7 +119,7 @@ export function AmountSheet({ open, item, entry, slot, onDone, onClose, z = 70 }
             </div>
           ) : null}
           <Stepper id="amount" label={f ? (unit >= 0 ? `Cantidad (${f.portions[unit].label})` : f.unit === 'ml' ? 'Mililitros' : 'Gramos') : 'Porciones'}
-            value={qty} decimal step={f && unit < 0 ? 10 : 0.5} onChange={setQty} />
+            value={qty} decimal step={f && unit < 0 ? 10 : f && f.portions[unit].g < 60 ? 1 : 0.5} onChange={setQty} />
           {f && unit >= 0 ? <Muted>= {fmtNum(grams, 1)} {f.unit}</Muted> : null}
           {r ? <Muted>La receta completa son {r.servings} {r.servings === 1 ? 'porción' : 'porciones'}.</Muted> : null}
         </>
