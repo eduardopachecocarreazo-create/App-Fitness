@@ -3,7 +3,7 @@
 
 import React, { useState } from 'react';
 import { ChevronLeft, ChevronRight, Plus, Copy, CalendarDays, Bookmark, Target, UserRound } from 'lucide-react';
-import { useTheme } from '../ui/theme';
+import { useTheme, fieldTheme } from '../ui/theme';
 import { useApp, H1, H2, Btn, Card, Row, Muted, Sheet, Label, NumInput, IconBtn } from '../ui/kit';
 import { AddFoodSheet, AmountSheet, NameSheet, ListRow, macroLine } from './food-sheets';
 import { ProfileSheet } from './perfil';
@@ -29,7 +29,7 @@ function Bar({ value, target, warn }) {
   const over = warn && target && value > target * 1.05;
   return (
     <div aria-hidden="true" style={{ height: 8, borderRadius: 4, background: t.surfaceAlt, overflow: 'hidden' }}>
-      <div style={{ width: `${pct}%`, height: '100%', borderRadius: 4, background: over ? t.danger : t.accent }} />
+      <div style={{ width: `${pct}%`, height: '100%', borderRadius: 4, background: over ? t.danger : t.mark }} />
     </div>
   );
 }
@@ -51,6 +51,7 @@ function MacroRow({ label, value, target, strong }) {
 
 export default function Comida({ date: dateProp, setDate }) {
   const t = useTheme();
+  const h = fieldTheme(t); // colores dentro del bloque de la cifra principal
   const { data, food, setFood, toast } = useApp();
   const today = todayISO();
   const date = dateProp && dateProp <= today ? dateProp : today;
@@ -89,26 +90,26 @@ export default function Comida({ date: dateProp, setDate }) {
 
       {date === today ? <TargetProposalCard /> : null}
 
-      <Card style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <Card hero style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         {tg.kcal ? (
           <>
             <Row align="flex-end">
               <div>
                 <Muted>{left >= 0 ? 'Te quedan' : 'Te pasaste'}</Muted>
-                <div style={{ fontFamily: t.fontDisplay, fontSize: 36, fontWeight: 600, lineHeight: 1.05, textShadow: t.glow }}>
+                <div style={{ ...t.display, fontSize: 36 * t.displayScale, lineHeight: 1.05, textShadow: t.glow }}>
                   {fmtNum(Math.abs(left), 0)} <span style={{ fontSize: 16 }}>kcal</span>
                 </div>
               </div>
-              <div style={{ textAlign: 'right', fontSize: 13, color: t.muted, lineHeight: 1.4 }}>
-                Comido <b style={{ color: t.text }}>{fmtNum(totals.kcal, 0)}</b><br />
-                Objetivo <b style={{ color: t.text }}>{fmtNum(tg.kcal, 0)}</b>
+              <div style={{ textAlign: 'right', fontSize: 13, color: h.muted, lineHeight: 1.4 }}>
+                Comido <b style={{ color: h.text }}>{fmtNum(totals.kcal, 0)}</b><br />
+                Objetivo <b style={{ color: h.text }}>{fmtNum(tg.kcal, 0)}</b>
               </div>
             </Row>
             <Bar value={totals.kcal} target={tg.kcal} warn />
           </>
         ) : (
           <>
-            <div style={{ fontFamily: t.fontDisplay, fontSize: 32, fontWeight: 600, lineHeight: 1.05 }}>
+            <div style={{ ...t.display, fontSize: 32 * t.displayScale, lineHeight: 1.05 }}>
               {fmtNum(totals.kcal, 0)} <span style={{ fontSize: 16 }}>kcal</span>
             </div>
             <Muted style={{ lineHeight: 1.45 }}>
@@ -170,7 +171,7 @@ export default function Comida({ date: dateProp, setDate }) {
         {entries.length ? <Btn variant="ghost" full icon={Bookmark} onClick={() => setSaveDay(true)}>Guardar como día tipo</Btn> : null}
         <button type="button" role="switch" aria-checked={incomplete} onClick={() => setFood((fd) => toggleIncomplete(fd, date))}
           style={{ display: 'flex', alignItems: 'center', gap: 12, minHeight: 48, padding: '6px 0', background: 'transparent', border: 'none',
-            borderTop: `1px solid ${t.surfaceAlt}`, color: t.text, textAlign: 'left', fontSize: 15 }}>
+            borderTop: `1px solid ${t.line}`, color: t.text, textAlign: 'left', fontSize: 15 }}>
           <span aria-hidden="true" style={{ width: 44, height: 26, borderRadius: 13, flex: 'none', position: 'relative',
             background: incomplete ? t.accent : t.surfaceAlt, border: `1px solid ${t.border}` }}>
             <span style={{ position: 'absolute', top: 2, left: incomplete ? 20 : 2, width: 20, height: 20, borderRadius: 10, background: incomplete ? t.accentText : t.muted }} />
@@ -254,9 +255,9 @@ export function TargetProposalCard() {
   if (!p) return null;
   const { rm } = p;
   return (
-    <Card style={{ display: 'flex', flexDirection: 'column', gap: 10, borderColor: `${t.accent}99` }}>
+    <Card style={{ display: 'flex', flexDirection: 'column', gap: 10, borderColor: `${t.accentInk}99` }}>
       <Row justify="flex-start" gap={10}>
-        <Target size={20} color={t.accent} aria-hidden="true" />
+        <Target size={20} color={t.accentInk} aria-hidden="true" />
         <H2 style={{ fontSize: 18 }}>Ajusta tus calorías</H2>
       </Row>
       <div style={{ fontSize: 14, lineHeight: 1.5 }}>
@@ -264,7 +265,7 @@ export function TargetProposalCard() {
         {' '}(comes {fmtNum(rm.avgKcal, 0)} de media y tu peso {rm.perWeek < 0 ? 'baja' : 'sube'} {fmtNum(Math.abs(rm.perWeek), 2)} kg por semana).
         {' '}Para tu objetivo ({p.adj > 0 ? '+' : ''}{p.adj} %) toca:
       </div>
-      <div style={{ fontFamily: t.fontDisplay, fontSize: 30, fontWeight: 600, lineHeight: 1.1 }}>
+      <div style={{ ...t.display, fontSize: 30 * t.displayScale, lineHeight: 1.1 }}>
         {fmtNum(p.proposed, 0)} kcal
         {p.current ? <span style={{ fontFamily: t.fontBody, fontSize: 14, fontWeight: 500, color: t.muted }}> · ahora {fmtNum(p.current, 0)}</span> : null}
       </div>

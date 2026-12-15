@@ -22,7 +22,7 @@ export default function Historial({ openWorkout, openFood }) {
   const sessions = finishedSessions(data);
   const rowBtn = {
     width: '100%', minHeight: 52, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12,
-    padding: '12px 4px', background: 'transparent', border: 'none', borderTop: `1px solid ${t.surfaceAlt}`, color: t.text, fontSize: 15, textAlign: 'left',
+    padding: '12px 4px', background: 'transparent', border: 'none', borderTop: `1px solid ${t.line}`, color: t.text, fontSize: 15, textAlign: 'left',
   };
 
   return (
@@ -38,7 +38,7 @@ export default function Historial({ openWorkout, openFood }) {
             <Card key={s.id} onClick={() => setDetail(s.id)} style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <Muted>{fmtDateLong(s.date)}</Muted>
-                <div style={{ fontFamily: t.fontDisplay, fontSize: 18, fontWeight: 600, marginTop: 2 }}>{sessionTitle(data, s)}</div>
+                <div style={{ ...t.display, fontSize: 18 * t.displayScale, marginTop: 2 }}>{sessionTitle(data, s)}</div>
                 <div style={{ fontSize: 13, color: t.muted, marginTop: 4 }}>
                   {fmtDuration(s.endedAt - s.startedAt)} · {plural(s.exerciseIds.length, 'ejercicio', 'ejercicios')} · {plural(sets, 'serie', 'series')}{s.feeling ? ` · ${FEELING_LABEL[s.feeling]}` : ''}
                 </div>
@@ -122,7 +122,7 @@ function SessionDetailSheet({ sessionId, onClose, onEdit }) {
               const ex = exerciseById(data, exId);
               const sets = setsOf(data, s.id, exId).filter((x) => x.done);
               return (
-                <Row key={exId} align="flex-start" style={{ borderTop: `1px solid ${t.surfaceAlt}`, paddingTop: 10 }}>
+                <Row key={exId} align="flex-start" style={{ borderTop: `1px solid ${t.line}`, paddingTop: 10 }}>
                   <span style={{ fontSize: 15 }}>{ex ? ex.name : 'Ejercicio'}</span>
                   <span style={{ fontSize: 13, color: t.muted, textAlign: 'right' }}>{describeSets(ex ? ex.kind : 'reps', sets, unitFor(data, ex))}</span>
                 </Row>

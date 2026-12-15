@@ -5,7 +5,7 @@ import React from 'react';
 import { renderToString } from 'react-dom/server';
 import { normalizeData, parseNum, fmtSec, fmtClock, todayISO } from '../src/lib/data';
 import * as W from '../src/lib/workout';
-import { ThemeContext, makeTheme, resolveMode } from '../src/ui/theme';
+import { ThemeContext, makeTheme, resolveMode, fieldTheme, contrast, STYLES, accentOptions } from '../src/ui/theme';
 import { AppContext } from '../src/ui/kit';
 import Hoy from '../src/screens/Hoy';
 import Historial from '../src/screens/Historial';
@@ -121,6 +121,31 @@ ok(makeTheme(normalizeData({}).settings).mode === 'dark', 'por defecto, oscuro (
 ok(makeTheme({ mode: 'light' }).bg === '#F7F5EF' && makeTheme({ mode: 'light' }).statusBar, 'claro: fondo claro y franja tras la barra de estado');
 ok(resolveMode('system', 'light') === 'light' && resolveMode('system', 'dark') === 'dark', '"Sistema" sigue al iPhone');
 ok(makeTheme({ mode: 'light', accent: 'rose' }).accent === '#A84466', 'acento en su tono para fondo claro');
+
+console.log('Estilos B y C');
+{
+  const bl = makeTheme({ style: 'B', mode: 'light' });
+  ok(bl.name === 'B' && bl.field === '#B8F5D0' && bl.accentInk === bl.text, 'B claro: bloque menta y acento en tinta');
+  ok(makeTheme({ style: 'B', mode: 'dark', accentB: 'lemon' }).field === '#FFE27A', 'B oscuro: color del bloque elegido');
+  const cl = makeTheme({ style: 'C', mode: 'light' });
+  ok(cl.mark === '#FF4A1C' && cl.accentInk === cl.text, 'C claro: naranja en barras, tinta en textos (el naranja no llega a 4,5:1)');
+  ok(makeTheme({ style: 'C', mode: 'light', accentC: 'yellow' }).mark === cl.text, 'C claro con amarillo: las barras pasan a tinta');
+  ok(makeTheme({ style: 'Z' }).name === 'A', 'estilo desconocido → A');
+  ok(fieldTheme(makeTheme({})).field == null && fieldTheme(bl).text === bl.fieldText, 'fieldTheme: tinta dentro del bloque');
+  const bad = [];
+  ['A', 'B', 'C'].forEach((style) => ['dark', 'light'].forEach((mode) => accentOptions(style, mode).forEach((o) => {
+    const th = makeTheme({ style, mode, [STYLES[style].accentKey]: o.key });
+    const tag = `${style} ${mode} ${o.key}`;
+    const need = (a, b, min, what) => { if (contrast(a, b) < min) bad.push(`${tag}: ${what} ${contrast(a, b).toFixed(2)}`); };
+    need(th.text, th.surface, 7, 'texto'); need(th.muted, th.surface, 4.5, 'texto suave'); need(th.muted, th.bg, 4.5, 'texto suave en fondo');
+    need(th.accentInk, th.surface, 4.5, 'acento como texto'); need(th.mark, th.surface, 3, 'barras');
+    need(th.accentText, th.accent, 4.5, 'texto del botón');
+    if (th.field) { need(th.fieldText, th.field, 4.5, 'texto del bloque'); need(th.fieldMuted, th.field, 4.5, 'texto suave del bloque'); }
+    if (th.navActive) need(th.navActive, th.navBg, 3, 'pestaña activa');
+    need(th.navInk, th.navBg, 4.5, 'pestañas');
+  })));
+  ok(!bad.length, `contrastes de los 3 estilos × 2 modos × 4 colores${bad.length ? ` → ${bad.join(' · ')}` : ''}`);
+}
 
 // Entreno terminado con fecha y hora fijas: [ejercicio, [[carga, reps], ...]]. La carga
 // son placas si el ejercicio va con placas, kg si no; en 'time' son los segundos.
@@ -497,6 +522,24 @@ const cProp = renderWith(pgd, <Comida date={null} setDate={noop} />, 'Comida con
 ok(cProp.includes('Ajusta tus calorías'), 'Comida: propuesta del mantenimiento real');
 const hoyP = renderWith(pgd, <Hoy openWorkout={noop} openFood={noop} onStartTest={noop} now={Date.now()} />, 'Hoy con pauta', pf);
 ok(hoyP.includes('Pauta de hoy'), 'Hoy: la pauta del día');
+
+console.log('Pantallas en los estilos B y C');
+['B', 'C'].forEach((style) => ['dark', 'light'].forEach((mode) => {
+  const sd = { ...pgd, settings: { ...pgd.settings, style, mode, onboardingCompleted: true } };
+  const tag = `${style} ${mode === 'dark' ? 'oscuro' : 'claro'}`;
+  renderWith(sd, <Hoy openWorkout={noop} openFood={noop} onStartTest={noop} now={Date.now()} />, `Hoy · ${tag}`, pf);
+  renderWith(sd, <Comida date={null} setDate={noop} />, `Comida · ${tag}`, pf);
+  renderWith(sd, <Progreso openWorkout={noop} openFood={noop} onStartTest={noop} />, `Progreso · ${tag}`, pf);
+  renderWith(sd, <Historial openWorkout={noop} />, `Historial · ${tag}`, pf);
+  renderWith(sd, <Ajustes onStartTest={noop} onRepeatOnboarding={noop} />, `Ajustes · ${tag}`, pf);
+}));
+{
+  const sd = { ...d, settings: { ...d.settings, style: 'C', mode: 'light', logMode: 'single' } };
+  renderWith(sd, <Workout sessionId={s3} onClose={noop} onFinished={noop} />, 'Entreno · C claro (una serie cada vez)');
+  renderWith({ ...d, settings: { ...d.settings, style: 'B', mode: 'dark' } }, <Workout sessionId={s3} onClose={noop} onFinished={noop} />, 'Entreno · B oscuro');
+  const aj = renderWith({ ...pgd, settings: { ...pgd.settings, style: 'B' } }, <Ajustes />, 'Ajustes: selector de estilo', pf);
+  ok(aj.includes('Blanco y menta') && aj.includes('Color del bloque'), 'Ajustes: selector de estilo y color del bloque en B');
+}
 
 console.log(failures ? `\n${failures} FALLO(S)` : '\nTodo correcto');
 if (failures) process.exitCode = 1;

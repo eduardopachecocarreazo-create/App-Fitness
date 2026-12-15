@@ -25,7 +25,7 @@
 - **Modo de registro:** los DOS desde la primera versión, elegibles en Ajustes:
   - "Lista de series": tabla con todas las series del ejercicio (maqueta A/B).
   - "Una serie cada vez": botones grandes de + y − y botón "Serie hecha" (maqueta C).
-- **Estilos:** tres (A, B y C), elegibles en Ajustes. Se empieza con A por defecto; B y C se añaden al final (fase 5).
+- **Estilos:** tres (A, B y C), elegibles en Ajustes, cada uno en claro y oscuro. A por defecto.
 - **Rutinas:** se puede entrenar con rutinas guardadas Y en modo libre, y guardar un entreno libre como rutina. Desde v1.1 hay un plan base: Torso A, Pierna A, Torso B, Pierna B y un 5.º día opcional (hombros, brazos y core). Se arman como rutinas en la fase 2 y la app sugiere la siguiente por turno.
 
 ---
@@ -522,6 +522,17 @@ Reglas para los tres:
 - Contraste de texto de al menos 4,5:1.
 - Las barras del gráfico, incluso las antiguas, con contraste de al menos 3:1 sobre el fondo.
 
+**Cómo quedó construido (fase 5)** — `src/ui/theme.js`
+- B y C también tienen modo oscuro (B: fondo #0E0F12 y el bloque de color igual; C: fondo #111111, superficie #1A1A1A y bordes claros).
+- B tiene cuatro colores de bloque (menta, limón, cielo, durazno) y C cuatro acentos (naranja, amarillo, azul, rosa). Se guardan aparte (`accent`, `accentB`, `accentC`), así que cambiar de estilo no pierde el color elegido en otro.
+- El acento se reparte en tokens según su uso, porque un mismo color no sirve para todo:
+  - `accent` / `accentText`: relleno de los botones principales y su texto. En B claro los botones son de tinta (la menta no se lee como botón sobre blanco).
+  - `accentInk`: el acento usado como texto o icono. Si no llega a 4,5:1 sobre la tarjeta (naranja, amarillo o menta sobre blanco), pasa a la tinta.
+  - `mark`: barras, gráficos y progreso. Pide 3:1; si no llega (amarillo sobre blanco), tinta.
+  - `field` / `fieldText`: el bloque de color de la cifra principal (`<Card hero>`: peso de hoy, calorías que quedan y tu recomposición; también la cabecera del entreno y la barra de descanso).
+  - `line`: separadores finos dentro de las tarjetas (en C, `border` es el borde negro de 2 px y no sirve para eso).
+- Las pruebas (`npm test`) comprueban los contrastes de los 3 estilos × 2 modos × 4 colores.
+
 ---
 
 ## 7. Ejercicios y alimentos precargados
@@ -629,7 +640,7 @@ Unos 100 alimentos comunes en Medellín, de tienda, supermercado y carnicería. 
 4. Mantenimiento real (5.8) y propuesta de objetivo nuevo.
 5. Series por músculo y comparativas semana contra semana y mes contra mes.
 
-**Fase 5 · Estilos** (antes fase 3)
+**Fase 5 · Estilos** (antes fase 3) ✅ terminada
 1. Estilos B y C, y el selector en Ajustes.
 2. Revisar todas las pantallas en los tres estilos.
 

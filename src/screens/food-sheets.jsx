@@ -24,7 +24,7 @@ export function ListRow({ title, note, right, onClick, muted }) {
   return (
     <button type="button" onClick={onClick}
       style={{ width: '100%', minHeight: 52, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12,
-        padding: '8px 4px', background: 'transparent', border: 'none', borderTop: `1px solid ${t.surfaceAlt}`,
+        padding: '8px 4px', background: 'transparent', border: 'none', borderTop: `1px solid ${t.line}`,
         color: muted ? t.muted : t.text, textAlign: 'left' }}>
       <span style={{ minWidth: 0, flex: 1 }}>
         <span style={{ display: 'block', fontSize: 15 }}>{title}</span>

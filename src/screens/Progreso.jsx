@@ -3,7 +3,7 @@
 
 import React, { useState } from 'react';
 import { CheckCircle2, AlertTriangle, Info, CircleDashed, Plus, Trophy, Lightbulb } from 'lucide-react';
-import { useTheme } from '../ui/theme';
+import { useTheme, fieldTheme } from '../ui/theme';
 import { useApp, H1, H2, Btn, Card, Row, Muted, Segmented } from '../ui/kit';
 import { LineChart, ColumnChart, BandBars, DataTable } from '../ui/charts';
 import { BodyweightSheet, MeasurementsSheet } from './sheets';
@@ -65,11 +65,11 @@ export function GuidelinesCard({ items, title = 'Pautas', openWorkout, openFood,
   return (
     <Card style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
       <Row justify="flex-start" gap={10} style={{ marginBottom: 4 }}>
-        <Lightbulb size={20} color={t.accent} aria-hidden="true" />
+        <Lightbulb size={20} color={t.accentInk} aria-hidden="true" />
         <H2 style={{ fontSize: 18 }}>{title}</H2>
       </Row>
       {items.map((g, i) => (
-        <div key={g.id} style={{ display: 'flex', gap: 10, alignItems: 'flex-start', padding: '8px 0', borderTop: i ? `1px solid ${t.surfaceAlt}` : 'none' }}>
+        <div key={g.id} style={{ display: 'flex', gap: 10, alignItems: 'flex-start', padding: '8px 0', borderTop: i ? `1px solid ${t.line}` : 'none' }}>
           {g.level === 'warn'
             ? <AlertTriangle size={18} color={t.danger} aria-label="Aviso" style={{ flex: 'none', marginTop: 1 }} />
             : <Info size={18} color={t.muted} aria-hidden="true" style={{ flex: 'none', marginTop: 1 }} />}
@@ -94,17 +94,19 @@ function RecompCard({ data, today }) {
   const s0 = sinceStart(data, today);
   const icon = { ok: CheckCircle2, warn: AlertTriangle, stuck: AlertTriangle, missing: Info, unclear: CircleDashed }[r.level];
   const Icon = icon;
-  const color = r.level === 'warn' || r.level === 'stuck' ? t.danger : r.level === 'ok' ? t.accent : t.muted;
+  // Dentro del bloque de color (B y C) los colores son los de fieldTheme.
+  const h = fieldTheme(t);
+  const color = r.level === 'warn' || r.level === 'stuck' ? h.danger : r.level === 'ok' ? h.accentInk : h.muted;
   const { weight, waist, strength } = r.signals;
   return (
-    <Card style={{ display: 'flex', flexDirection: 'column', gap: 12, borderColor: r.level === 'ok' ? `${t.accent}99` : t.border }}>
+    <Card hero style={{ display: 'flex', flexDirection: 'column', gap: 12, borderColor: r.level === 'ok' ? `${t.accentInk}99` : undefined }}>
       <Muted>Tu recomposición · últimas 4 semanas</Muted>
       <Row justify="flex-start" align="flex-start" gap={10}>
         <Icon size={24} color={color} aria-hidden="true" style={{ flex: 'none', marginTop: 2 }} />
         <div style={{ minWidth: 0 }}>
-          <div style={{ fontFamily: t.fontDisplay, fontSize: 22, fontWeight: 600, lineHeight: 1.2 }}>{r.title}</div>
+          <div style={{ ...t.display, fontSize: 22 * t.displayScale, lineHeight: 1.2 }}>{r.title}</div>
           {r.missing && r.missing.length > 1 ? (
-            <ul style={{ margin: '6px 0 0', paddingLeft: 18, fontSize: 14, lineHeight: 1.45, color: t.text }}>
+            <ul style={{ margin: '6px 0 0', paddingLeft: 18, fontSize: 14, lineHeight: 1.45, color: h.text }}>
               {r.missing.map((m) => <li key={m}>{m}</li>)}
             </ul>
           ) : <div style={{ fontSize: 14, lineHeight: 1.45, marginTop: 4 }}>{r.text}</div>}
@@ -139,7 +141,7 @@ function SinceStart({ s0, data }) {
     });
   }
   return (
-    <div style={{ borderTop: `1px solid ${t.surfaceAlt}`, paddingTop: 10 }}>
+    <div style={{ borderTop: `1px solid ${t.line}`, paddingTop: 10 }}>
       <Muted>Desde el día 0 · {fmtDateLong(s0.start)} ({plural(s0.days, 'día', 'días')})</Muted>
       {rows.length ? (
         <div style={{ marginTop: 6 }}>
@@ -305,7 +307,7 @@ function ExerciseCard({ data, today }) {
           <Muted>Récords recientes</Muted>
           {records.map((r) => (
             <Row key={r.set.id} justify="flex-start" gap={8} style={{ fontSize: 14 }}>
-              <Trophy size={16} color={t.accent} aria-hidden="true" style={{ flex: 'none' }} />
+              <Trophy size={16} color={t.accentInk} aria-hidden="true" style={{ flex: 'none' }} />
               <span style={{ flex: 1 }}>{setLabel(ex.kind, r.set, pk)}</span>
               <span style={{ color: t.muted }}>{r.date ? fmtDateShort(r.date) : ''}</span>
             </Row>

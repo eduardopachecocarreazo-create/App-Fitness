@@ -73,7 +73,7 @@ export function DataTable({ rows, head }) {
           </thead>
           <tbody>
             {rows.map((r) => (
-              <tr key={r[0]} style={{ borderTop: `1px solid ${t.surfaceAlt}` }}>
+              <tr key={r[0]} style={{ borderTop: `1px solid ${t.line}` }}>
                 {r.map((c, i) => <td key={i} style={{ textAlign: i ? 'right' : 'left', padding: '5px 0' }}>{c}</td>)}
               </tr>
             ))}
@@ -133,7 +133,7 @@ export function LineChart({ points, format, height = 170, ariaLabel, emptyText =
           style={{ display: 'block', touchAction: 'pan-y', outline: 'none', overflow: 'visible' }}>
           {ticks.map((v) => (
             <g key={v}>
-              <line x1={PAD.left} x2={width - PAD.right} y1={y(v)} y2={y(v)} stroke={t.border} strokeWidth={1} />
+              <line x1={PAD.left} x2={width - PAD.right} y1={y(v)} y2={y(v)} stroke={t.line} strokeWidth={1} />
               <text x={PAD.left - 6} y={y(v)} dy="0.35em" textAnchor="end" fontSize={11} fill={t.muted}>{fmtTick(v)}</text>
             </g>
           ))}
@@ -142,11 +142,11 @@ export function LineChart({ points, format, height = 170, ariaLabel, emptyText =
           ) : null))}
           {sel != null ? <line x1={x(sel)} x2={x(sel)} y1={PAD.top} y2={PAD.top + ih} stroke={t.muted} strokeWidth={1} /> : null}
           {segs.map((s, i) => (
-            <path key={i} d={s.map(([a, b], j) => `${j ? 'L' : 'M'}${a},${b}`).join(' ')} fill="none" stroke={t.accent}
+            <path key={i} d={s.map(([a, b], j) => `${j ? 'L' : 'M'}${a},${b}`).join(' ')} fill="none" stroke={t.mark}
               strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
           ))}
           {points.map((p, i) => (p.value != null ? (
-            <circle key={p.key} cx={x(i)} cy={y(p.value)} r={sel === i || i === lastIndex ? 5 : 4} fill={t.accent} stroke={t.surface} strokeWidth={2} />
+            <circle key={p.key} cx={x(i)} cy={y(p.value)} r={sel === i || i === lastIndex ? 5 : 4} fill={t.mark} stroke={t.surface} strokeWidth={2} />
           ) : null))}
           {lastIndex >= 0 ? (
             <text x={x(lastIndex) + 9} y={y(points[lastIndex].value)} dy="0.35em" fontSize={12} fontWeight={700} fill={t.text}>
@@ -205,7 +205,7 @@ export function ColumnChart({ points, format, height = 170, ariaLabel, emptyText
           onKeyDown={onKeyDown} onBlur={() => setSel(null)} style={{ display: 'block', touchAction: 'pan-y', outline: 'none', overflow: 'visible' }}>
           {ticks.map((v) => (
             <g key={v}>
-              <line x1={pad.left} x2={width - pad.right} y1={y(v)} y2={y(v)} stroke={t.border} strokeWidth={1} />
+              <line x1={pad.left} x2={width - pad.right} y1={y(v)} y2={y(v)} stroke={t.line} strokeWidth={1} />
               <text x={pad.left - 6} y={y(v)} dy="0.35em" textAnchor="end" fontSize={11} fill={t.muted}>{fmtTick(v)}</text>
             </g>
           ))}
@@ -213,7 +213,7 @@ export function ColumnChart({ points, format, height = 170, ariaLabel, emptyText
             <text key={p.key} x={cx(i)} y={height - 6} textAnchor="middle" fontSize={11} fill={t.muted}>{p.label}</text>
           ) : null))}
           {points.map((p, i) => (p.value != null && p.value > 0 ? (
-            <path key={p.key} d={columnPath(cx(i) - bw / 2, y(p.value), bw, base)} fill={t.accent}
+            <path key={p.key} d={columnPath(cx(i) - bw / 2, y(p.value), bw, base)} fill={t.mark}
               opacity={sel != null && sel !== i ? 0.45 : 1} />
           ) : null))}
           {lastIndex >= 0 ? (
@@ -248,7 +248,7 @@ export function BandBars({ rows, low = 10, high = 20, ariaLabel }) {
   return (
     <div ref={ref}>
       <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={ariaLabel} style={{ display: 'block' }}>
-        <line x1={labelW} x2={labelW} y1={top - 4} y2={height - 4} stroke={t.border} strokeWidth={1} />
+        <line x1={labelW} x2={labelW} y1={top - 4} y2={height - 4} stroke={t.line} strokeWidth={1} />
         {rows.map((r, i) => {
           const cy = top + i * rowH + rowH / 2;
           const w = Math.max(0, x(r.value) - labelW);
@@ -259,7 +259,7 @@ export function BandBars({ rows, low = 10, high = 20, ariaLabel }) {
           return (
             <g key={r.label}>
               <text x={labelW - 8} y={cy} dy="0.35em" textAnchor="end" fontSize={12} fill={t.text}>{r.label}</text>
-              {d ? <path d={d} fill={t.accent} /> : null}
+              {d ? <path d={d} fill={t.mark} /> : null}
               <text x={labelW + w + 6} y={cy} dy="0.35em" fontSize={12} fontWeight={700} fill={r.value ? t.text : t.muted}>{r.value}</text>
             </g>
           );

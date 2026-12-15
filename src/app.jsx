@@ -65,10 +65,13 @@ function useDocumentTheme(t, setting, enabled) {
     root.style.colorScheme = t.mode;
     root.style.background = t.bg;
     document.body.style.background = t.bg;
-    root.style.setProperty('--focus', t.mode === 'dark' ? t.accentSoft : t.accent);
+    root.style.setProperty('--focus', t.mode === 'dark' ? t.accentSoft : t.accentInk);
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.setAttribute('content', t.bg);
-    try { localStorage.setItem('fit_ui_mode', setting || 'dark'); } catch (e) { /* sin almacenamiento */ }
+    try {
+      localStorage.setItem('fit_ui_mode', setting || 'dark');
+      localStorage.setItem('fit_ui_bg', t.bg);
+    } catch (e) { /* sin almacenamiento */ }
   }, [t, setting, enabled]);
 }
 
@@ -141,7 +144,8 @@ export function App() {
   }, [loaded]);
 
   const systemMode = useSystemMode();
-  const theme = useMemo(() => makeTheme(data.settings, systemMode), [data.settings.accent, data.settings.mode, systemMode]);
+  const st = data.settings;
+  const theme = useMemo(() => makeTheme(st, systemMode), [st.style, st.accent, st.accentB, st.accentC, st.mode, systemMode]);
   useDocumentTheme(theme, data.settings.mode, loaded);
   const active = activeSession(data);
   const now = useTicker(!!active, 1000);
@@ -195,14 +199,14 @@ export function App() {
           {!inWorkout && !onboarding && active ? (
             <button type="button" onClick={() => openWorkout(active.id)}
               style={{ position: 'fixed', left: 12, right: 12, bottom: 'calc(72px + env(safe-area-inset-bottom))', zIndex: 30,
-                maxWidth: 616, margin: '0 auto', minHeight: 52, padding: '8px 14px', borderRadius: 14, border: `1px solid ${t.accent}`,
+                maxWidth: 616, margin: '0 auto', minHeight: 52, padding: '8px 14px', borderRadius: 14, border: `${t.borderWidth}px solid ${t.accentInk}`,
                 background: t.surface, color: t.text, display: 'flex', alignItems: 'center', gap: 12, textAlign: 'left',
                 boxShadow: t.shadow }}>
               <span style={{ flex: 1, minWidth: 0 }}>
                 <span style={{ display: 'block', fontSize: 12, color: t.muted }}>Entreno en curso · {fmtClock(now - active.startedAt)}</span>
                 <span style={{ display: 'block', fontSize: 15, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{sessionTitle(data, active)}</span>
               </span>
-              <span style={{ fontSize: 13, fontWeight: 700, color: t.accent, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+              <span style={{ fontSize: 13, fontWeight: 700, color: t.accentInk, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
                 Volver <ChevronUp size={16} aria-hidden="true" />
               </span>
             </button>
@@ -210,16 +214,19 @@ export function App() {
 
           {!inWorkout && !onboarding ? (
             <nav aria-label="Secciones"
-              style={{ position: 'fixed', left: 0, right: 0, bottom: 0, zIndex: 25, background: t.bg, borderTop: `1px solid ${t.surfaceAlt}`,
+              style={{ position: 'fixed', left: 0, right: 0, bottom: 0, zIndex: 25, background: t.navBg, borderTop: `1px solid ${t.navBg === t.bg ? t.line : t.navBg}`,
                 paddingBottom: 'env(safe-area-inset-bottom)' }}>
               <div style={{ maxWidth: 640, margin: '0 auto', height: 64, display: 'grid', gridTemplateColumns: `repeat(${TABS.length}, minmax(0, 1fr))` }}>
                 {TABS.map(({ id, label, icon: Icon }) => {
                   const on = tab === id;
                   return (
                     <button key={id} type="button" onClick={() => { if (id === 'comida') setFoodDate(null); setTab(id); }} aria-current={on ? 'page' : undefined}
-                      style={{ border: 'none', background: 'transparent', color: on ? t.accent : t.muted, fontSize: 12, fontWeight: on ? 700 : 500,
+                      style={{ border: 'none', background: 'transparent', color: on ? t.navActive : t.navInk, fontSize: 12, fontWeight: on ? 700 : 500,
                         display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 3 }}>
-                      <Icon size={22} aria-hidden="true" />{label}
+                      <span style={{ width: 52, height: 28, borderRadius: 14, display: 'flex', alignItems: 'center', justifyContent: 'center',
+                        background: on && t.navPill ? t.navPill : 'transparent', color: on && t.navPill ? '#0B0B10' : 'inherit' }}>
+                        <Icon size={22} aria-hidden="true" />
+                      </span>{label}
                     </button>
                   );
                 })}
@@ -249,7 +256,7 @@ function SummarySheet({ sessionId, onClose }) {
   const records = sessionRecords(ctx.data, s.id);
   return (
     <Sheet open onClose={onClose} title={s.test ? 'Prueba de fuerza guardada' : 'Entreno guardado'} footer={<Btn full variant="primary" onClick={onClose}>Cerrar</Btn>}>
-      <div style={{ fontFamily: t.fontDisplay, fontSize: 32, fontWeight: 600, textShadow: t.glow }}>{fmtDuration(s.endedAt - s.startedAt)}</div>
+      <div style={{ ...t.display, fontSize: 32 * t.displayScale, textShadow: t.glow }}>{fmtDuration(s.endedAt - s.startedAt)}</div>
       <Muted>{sessionTitle(ctx.data, s)} · {plural(s.exerciseIds.length, 'ejercicio', 'ejercicios')} · {plural(sets, 'serie', 'series')}{records.length ? ` · ${plural(records.length, 'récord', 'récords')}` : ''}</Muted>
       {records.length ? (
         <div style={{ background: t.surfaceAlt, borderRadius: 12, padding: '10px 12px', display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -257,7 +264,7 @@ function SummarySheet({ sessionId, onClose }) {
             const ex = exerciseById(ctx.data, r.exerciseId);
             return (
               <Row key={r.id} gap={8} justify="flex-start" style={{ fontSize: 14 }}>
-                <Trophy size={16} color={t.accent} aria-hidden="true" style={{ flex: 'none' }} />
+                <Trophy size={16} color={t.accentInk} aria-hidden="true" style={{ flex: 'none' }} />
                 <span style={{ flex: 1 }}>Récord en {ex ? ex.name : 'ejercicio'}: {setLabel(ex ? ex.kind : 'reps', r, unitFor(ctx.data, ex))}</span>
               </Row>
             );
@@ -267,7 +274,7 @@ function SummarySheet({ sessionId, onClose }) {
       {s.exerciseIds.map((exId) => {
         const ex = exerciseById(ctx.data, exId);
         return (
-          <Row key={exId} align="flex-start" style={{ borderTop: `1px solid ${t.surfaceAlt}`, paddingTop: 10 }}>
+          <Row key={exId} align="flex-start" style={{ borderTop: `1px solid ${t.line}`, paddingTop: 10 }}>
             <span style={{ fontSize: 15 }}>{ex ? ex.name : 'Ejercicio'}</span>
             <span style={{ fontSize: 13, color: t.muted, textAlign: 'right' }}>{describeSets(ex ? ex.kind : 'reps', setsOf(ctx.data, s.id, exId).filter((x) => x.done), unitFor(ctx.data, ex))}</span>
           </Row>

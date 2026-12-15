@@ -85,7 +85,7 @@ function Tile({ label, value, note }) {
   return (
     <div style={{ background: t.surfaceAlt, borderRadius: 12, padding: '10px 12px', minWidth: 0 }}>
       <div style={{ fontSize: 12, color: t.muted }}>{label}</div>
-      <div style={{ fontFamily: t.fontDisplay, fontSize: 22, fontWeight: 600, lineHeight: 1.2 }}>{value ?? '—'}</div>
+      <div style={{ ...t.display, fontSize: 22 * t.displayScale, lineHeight: 1.2 }}>{value ?? '—'}</div>
       {note ? <div style={{ fontSize: 12, color: t.muted, marginTop: 2 }}>{note}</div> : null}
     </div>
   );
@@ -148,7 +148,7 @@ export function PlanPreview() {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
       {DEFAULT_PLAN.map((p, i) => (
-        <Row key={p.name} style={{ fontSize: 14, borderTop: i ? `1px solid ${t.surfaceAlt}` : 'none', paddingTop: i ? 6 : 0 }}>
+        <Row key={p.name} style={{ fontSize: 14, borderTop: i ? `1px solid ${t.line}` : 'none', paddingTop: i ? 6 : 0 }}>
           <span>{p.name}</span>
           <span style={{ color: t.muted, fontSize: 13 }}>{plural(p.items.length, 'ejercicio', 'ejercicios')} · {plural(p.items.reduce((a, it) => a + it[1], 0), 'serie', 'series')}</span>
         </Row>
@@ -195,7 +195,7 @@ export function CycleSheet({ open, onClose }) {
       ) : null}
       {ids.map((id, i) => (
         <Row key={id} gap={4} style={{ background: t.surfaceAlt, borderRadius: 12, padding: '4px 4px 4px 12px' }}>
-          <span style={{ flex: 1, fontSize: 15 }}><b style={{ color: t.accent }}>{i + 1}.</b> {nameOf(id)}</span>
+          <span style={{ flex: 1, fontSize: 15 }}><b style={{ color: t.accentInk }}>{i + 1}.</b> {nameOf(id)}</span>
           <IconBtn icon={ArrowUp} label="Subir" onClick={() => move(i, -1)} disabled={i === 0} />
           <IconBtn icon={ArrowDown} label="Bajar" onClick={() => move(i, 1)} disabled={i === ids.length - 1} />
           <IconBtn icon={X} label={`Quitar ${nameOf(id)} del turno`} onClick={() => setSettings({ cycle: ids.filter((x) => x !== id) })} />

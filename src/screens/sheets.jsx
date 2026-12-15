@@ -136,7 +136,7 @@ export function ExercisePickerSheet({ open, onClose, onPick, exclude = [], title
             {items.map((e) => (
               <button key={e.id} type="button" onClick={() => { onPick(e.id); onClose(); }}
                 style={{ width: '100%', minHeight: 48, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12,
-                  padding: '10px 4px', background: 'transparent', border: 'none', borderTop: `1px solid ${t.surfaceAlt}`,
+                  padding: '10px 4px', background: 'transparent', border: 'none', borderTop: `1px solid ${t.line}`,
                   color: t.text, fontSize: 15, textAlign: 'left' }}>
                 <span>{e.name}</span>
                 <span style={{ fontSize: 12, color: t.muted, flex: 'none' }}>{kindLabel(e)}</span>
@@ -173,7 +173,7 @@ export function ExercisesSheet({ open, onClose }) {
               {items.map((e) => (
                 <button key={e.id} type="button" onClick={() => setEditing(e)}
                   style={{ width: '100%', minHeight: 48, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12,
-                    padding: '10px 4px', background: 'transparent', border: 'none', borderTop: `1px solid ${t.surfaceAlt}`,
+                    padding: '10px 4px', background: 'transparent', border: 'none', borderTop: `1px solid ${t.line}`,
                     color: e.archived ? t.muted : t.text, fontSize: 15, textAlign: 'left' }}>
                   <span>{e.name}{e.archived ? ' · archivado' : ''}</span>
                   <ChevronRight size={18} aria-hidden="true" color={t.muted} />

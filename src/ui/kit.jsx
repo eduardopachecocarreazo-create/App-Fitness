@@ -2,7 +2,7 @@
 
 import React, { useContext, useEffect, useRef, useState } from 'react';
 import { X, Minus, Plus } from 'lucide-react';
-import { useTheme } from './theme';
+import { useTheme, ThemeContext, fieldTheme } from './theme';
 import { parseNum } from '../lib/data';
 
 // ---------- contexto global de la app ----------
@@ -10,13 +10,22 @@ export const AppContext = React.createContext(null);
 export const useApp = () => useContext(AppContext);
 
 // ---------- texto ----------
+// Títulos con la tipografía del estilo (Fraunces, Space Grotesk o Barlow Condensed).
+// `fontSize` en `style` se escala igual que el tamaño por defecto.
 export function H1({ children, style }) {
   const t = useTheme();
-  return <h1 style={{ margin: 0, fontFamily: t.fontDisplay, fontSize: 30, lineHeight: 1.1, fontWeight: 600, ...style }}>{children}</h1>;
+  const size = ((style && style.fontSize) || 30) * t.displayScale;
+  return <h1 style={{ margin: 0, lineHeight: 1.1, ...t.display, ...style, fontSize: size }}>{children}</h1>;
 }
 export function H2({ children, style }) {
   const t = useTheme();
-  return <h2 style={{ margin: 0, fontFamily: t.fontDisplay, fontSize: 20, lineHeight: 1.2, fontWeight: 600, ...style }}>{children}</h2>;
+  const size = ((style && style.fontSize) || 20) * t.displayScale;
+  return <h2 style={{ margin: 0, lineHeight: 1.2, ...t.display, ...style, fontSize: size }}>{children}</h2>;
+}
+// Una cifra grande con la tipografía del estilo.
+export function BigNum({ children, size = 36, style }) {
+  const t = useTheme();
+  return <div style={{ ...t.display, fontSize: size * t.displayScale, lineHeight: 1, textShadow: t.glow, ...style }}>{children}</div>;
 }
 export function Muted({ children, style, size = 13 }) {
   const t = useTheme();
@@ -34,7 +43,7 @@ export function Btn({ variant = 'secondary', size = 'md', full, icon: Icon, chil
   const variants = {
     primary: { background: t.accent, color: t.accentText, border: 'none', fontWeight: 700 },
     secondary: { background: t.surfaceAlt, color: t.text, border: 'none', fontWeight: 600 },
-    outline: { background: 'transparent', color: t.accent, border: `1px solid ${t.accent}`, fontWeight: 600 },
+    outline: { background: 'transparent', color: t.accentInk, border: `${t.name === 'A' ? 1 : 1.5}px solid ${t.accentInk}`, fontWeight: 600 },
     ghost: { background: 'transparent', color: t.muted, border: 'none', fontWeight: 600 },
     danger: { background: 'transparent', color: t.danger, border: `1px solid ${t.danger}66`, fontWeight: 600 },
     dashed: { background: 'transparent', color: t.text, border: `1.5px dashed ${t.border}`, fontWeight: 600 },
@@ -44,7 +53,7 @@ export function Btn({ variant = 'secondary', size = 'md', full, icon: Icon, chil
       type="button"
       disabled={disabled}
       style={{
-        height: h, minHeight: h, padding: '0 16px', borderRadius: 12, fontSize: size === 'sm' ? 13 : 14,
+        height: h, minHeight: h, padding: '0 16px', borderRadius: t.btnRadius, fontSize: size === 'sm' ? 13 : 14,
         display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8,
         width: full ? '100%' : undefined, opacity: disabled ? 0.45 : 1, flex: full ? undefined : 'none',
         ...variants[variant], ...style,
@@ -69,18 +78,35 @@ export function IconBtn({ icon: Icon, label, onClick, style, color, size = 44, d
 }
 
 // ---------- contenedores ----------
-export function Card({ children, style, onClick, as }) {
+// Tarjeta. En el estilo B no hay cajas: cada sección va separada por una línea.
+// `hero`: la cifra principal sobre el bloque de color (B y C); en A es una tarjeta normal.
+export function Card({ children, style, onClick, as, hero }) {
   const t = useTheme();
-  const base = { background: t.surface, border: `1px solid ${t.border}`, borderRadius: t.radius, padding: 16, color: t.text };
-  if (onClick || as === 'button') {
-    return (
-      <button type="button" onClick={onClick}
-        style={{ ...base, display: 'block', width: '100%', textAlign: 'left', font: 'inherit', ...style }}>
-        {children}
-      </button>
-    );
+  const ruled = t.sections === 'ruled';
+  let base = ruled
+    ? { background: 'transparent', border: 'none', borderTop: `1px solid ${t.line}`, borderRadius: 0, padding: '16px 0', color: t.text }
+    : { background: t.surface, border: `${t.borderWidth}px solid ${t.border}`, borderRadius: t.radius, padding: 16, color: t.text };
+  let extra = style;
+  if (hero && t.field) {
+    base = {
+      background: t.field, color: t.fieldText, border: 'none', borderRadius: ruled ? 0 : t.radius,
+      padding: 16, margin: ruled ? '0 -16px' : 0,
+    };
+    // En el bloque de color no se usan bordes de acento.
+    if (style) { const { borderColor, ...rest } = style; extra = rest; }
+  } else if (ruled && style) {
+    // En B las secciones van a todo el ancho (sin relleno a los lados) y un borde de
+    // acento se queda en la línea de arriba.
+    const { borderColor, padding, ...rest } = style;
+    extra = borderColor ? { ...rest, borderTop: `2px solid ${t.accentInk}` } : rest;
   }
-  return <section style={{ ...base, ...style }}>{children}</section>;
+  const el = onClick || as === 'button' ? (
+    <button type="button" onClick={onClick}
+      style={{ ...base, display: 'block', width: ruled && !hero ? '100%' : base.margin ? 'auto' : '100%', textAlign: 'left', font: 'inherit', ...extra }}>
+      {children}
+    </button>
+  ) : <section style={{ ...base, ...extra }}>{children}</section>;
+  return hero && t.field ? <ThemeContext.Provider value={fieldTheme(t)}>{el}</ThemeContext.Provider> : el;
 }
 
 export function Row({ children, style, gap = 12, align = 'center', justify = 'space-between' }) {
@@ -90,6 +116,23 @@ export function Row({ children, style, gap = 12, align = 'center', justify = 'sp
 // ---------- selección ----------
 export function Segmented({ options, value, onChange, label }) {
   const t = useTheme();
+  if (t.segmented === 'underline') {
+    return (
+      <div role="radiogroup" aria-label={label}
+        style={{ display: 'grid', gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))`, gap: 12, borderBottom: `1px solid ${t.line}` }}>
+        {options.map((o) => {
+          const active = o.value === value;
+          return (
+            <button key={o.value} type="button" role="radio" aria-checked={active} onClick={() => onChange(o.value)}
+              style={{ minHeight: 44, padding: '6px 2px', border: 'none', borderBottom: `2px solid ${active ? t.text : 'transparent'}`,
+                marginBottom: -1, background: 'transparent', fontSize: 15, fontWeight: active ? 700 : 500, color: active ? t.text : t.muted }}>
+              {o.label}
+            </button>
+          );
+        })}
+      </div>
+    );
+  }
   return (
     <div role="radiogroup" aria-label={label}
       style={{ display: 'grid', gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))`, gap: 4, padding: 4,
@@ -99,7 +142,7 @@ export function Segmented({ options, value, onChange, label }) {
         return (
           <button key={o.value} type="button" role="radio" aria-checked={active} onClick={() => onChange(o.value)}
             style={{ minHeight: 40, padding: '6px 8px', border: 'none', borderRadius: 10, fontSize: 14, fontWeight: 600,
-              background: active ? t.surfaceAlt : 'transparent', color: active ? t.accent : t.muted }}>
+              background: active ? (t.name === 'C' ? t.text : t.surfaceAlt) : 'transparent', color: active ? (t.name === 'C' ? t.bg : t.accentInk) : t.muted }}>
             {o.label}
           </button>
         );
@@ -117,8 +160,9 @@ export function Chips({ options, value, onChange, label }) {
         return (
           <button key={String(o.value)} type="button" role="radio" aria-checked={active} onClick={() => onChange(o.value)}
             style={{ minHeight: 40, padding: '0 14px', borderRadius: 999, fontSize: 14, fontWeight: 600,
-              border: `1px solid ${active ? t.accent : t.border}`, background: active ? t.surfaceAlt : 'transparent',
-              color: active ? t.accent : t.text }}>
+              border: `${t.name === 'A' ? 1 : 1.5}px solid ${active ? t.accentInk : t.name === 'C' ? t.line : t.border}`,
+              background: active ? (t.name === 'A' ? t.surfaceAlt : t.accent) : 'transparent',
+              color: active ? (t.name === 'A' ? t.accentInk : t.accentText) : t.text }}>
             {o.label}
           </button>
         );
@@ -206,7 +250,7 @@ export function Stepper({ label, value, onChange, step = 1, min = 0, decimal = f
     <div style={{ background: t.surfaceAlt, borderRadius: 14, padding: 8, display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 }}>
       <label htmlFor={id} style={{ fontSize: 12, fontWeight: 600, color: t.muted, paddingLeft: 4 }}>{label}</label>
       <NumInput id={id} value={value} onChange={onChange} decimal={decimal}
-        style={{ border: 'none', background: 'transparent', fontFamily: t.fontDisplay, fontSize: 40, height: 52, padding: 0 }} />
+        style={{ border: 'none', background: 'transparent', ...t.display, fontSize: 40 * t.displayScale, height: 52, padding: 0 }} />
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 6 }}>
         <button type="button" aria-label={`Restar ${stepText} a ${label}`} style={btn}
           onClick={() => onChange(Math.max(min, round(base - step)))}><Minus size={24} aria-hidden="true" /></button>
@@ -259,7 +303,7 @@ export function Sheet({ open, onClose, title, children, footer, z = 50 }) {
         <div style={{ overflowY: 'auto', WebkitOverflowScrolling: 'touch', padding: '4px 16px 16px', display: 'flex', flexDirection: 'column', gap: 14 }}>
           {children}
         </div>
-        {footer ? <div style={{ padding: '12px 16px', borderTop: `1px solid ${t.border}`, display: 'flex', gap: 8 }}>{footer}</div> : null}
+        {footer ? <div style={{ padding: '12px 16px', borderTop: `1px solid ${t.line}`, display: 'flex', gap: 8 }}>{footer}</div> : null}
       </div>
     </div>
   );

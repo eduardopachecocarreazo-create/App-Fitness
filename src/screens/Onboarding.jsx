@@ -86,7 +86,7 @@ export default function Onboarding({ onDone }) {
           <Muted style={{ marginTop: 10, lineHeight: 1.45 }}>Cuello y cintura (y cadera si eres mujer) sirven para estimar tu % de grasa.</Muted>
         </div>
         <Row gap={10} align="flex-start" style={{ background: t.surfaceAlt, borderRadius: 12, padding: 12 }}>
-          <Camera size={20} color={t.accent} aria-hidden="true" style={{ flex: 'none', marginTop: 1 }} />
+          <Camera size={20} color={t.accentInk} aria-hidden="true" style={{ flex: 'none', marginTop: 1 }} />
           <div style={{ fontSize: 14, lineHeight: 1.45, flex: 1 }}>
             Hazte hoy fotos de frente, de lado y de espaldas, con la misma luz y la misma ropa. Se guardan en tu galería, no en la app.
           </div>
@@ -98,7 +98,7 @@ export default function Onboarding({ onDone }) {
     intro = 'Torso / Pierna por turno: con 4 o 5 días a la semana, cada músculo se trabaja dos veces. Usa tu máquina y las mancuernas.';
     body = cycle.length ? (
       <Row gap={10} justify="flex-start">
-        <Check size={20} color={t.accent} aria-hidden="true" />
+        <Check size={20} color={t.accentInk} aria-hidden="true" />
         <div style={{ fontSize: 15 }}>Tu turno: {cycle.map((r) => r.name).join(', ')}.</div>
       </Row>
     ) : (
@@ -114,7 +114,7 @@ export default function Onboarding({ onDone }) {
     body = (
       <>
         <BodyNumbers stats={bodyStats(data, today)} />
-        <div style={{ borderTop: `1px solid ${t.surfaceAlt}`, paddingTop: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <div style={{ borderTop: `1px solid ${t.line}`, paddingTop: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
           <div style={{ fontSize: 16, fontWeight: 600 }}>Prueba de fuerza</div>
           <Muted style={{ lineHeight: 1.45 }}>Tres ejercicios al máximo, una vez cada uno. Se repite cada 4 a 8 semanas para ver cuánto has mejorado.</Muted>
           <ul style={{ margin: 0, paddingLeft: 18, fontSize: 14, lineHeight: 1.5 }}>
@@ -134,7 +134,7 @@ export default function Onboarding({ onDone }) {
         {!last ? <Btn variant="ghost" size="sm" onClick={skip}>Ahora no</Btn> : <span style={{ width: 44 }} />}
       </Row>
       <div style={{ display: 'grid', gridTemplateColumns: `repeat(${STEPS.length}, minmax(0, 1fr))`, gap: 4 }}>
-        {STEPS.map((s, i) => <div key={s} style={{ height: 4, borderRadius: 2, background: i <= step ? t.accent : t.border }} />)}
+        {STEPS.map((s, i) => <div key={s} style={{ height: 4, borderRadius: 2, background: i <= step ? t.mark : t.line }} />)}
       </div>
       <header style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 4 }}>
         <H1>{title}</H1>

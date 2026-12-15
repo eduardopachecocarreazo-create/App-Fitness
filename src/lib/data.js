@@ -86,8 +86,10 @@ export const DEFAULT_PROFILE = {
 };
 
 export const DEFAULT_SETTINGS = {
-  style: 'A',               // 'A' | 'B' | 'C' (B y C llegan en la fase 5)
+  style: 'A',               // 'A' Familia Mis Finanzas · 'B' Blanco y menta · 'C' Póster de gym
   accent: 'gold',           // color de acento del estilo A
+  accentB: 'mint',          // color del bloque del estilo B
+  accentC: 'orange',        // color de acento del estilo C
   mode: 'dark',             // 'dark' | 'light' | 'system' (sigue al iPhone)
   logMode: 'list',          // 'list' = lista de series · 'single' = una serie cada vez
   restSec: 90,              // descanso por defecto

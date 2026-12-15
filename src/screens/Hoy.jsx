@@ -58,9 +58,9 @@ export default function Hoy({ openWorkout, openFood, onStartTest, now }) {
       </header>
 
       {pendingBackup ? (
-        <Card style={{ display: 'flex', flexDirection: 'column', gap: 10, borderColor: `${t.accent}66` }}>
+        <Card style={{ display: 'flex', flexDirection: 'column', gap: 10, borderColor: `${t.accentInk}66` }}>
           <Row justify="flex-start" gap={10}>
-            <AlertTriangle size={20} color={t.accent} aria-hidden="true" />
+            <AlertTriangle size={20} color={t.accentInk} aria-hidden="true" />
             <div style={{ fontSize: 15, fontWeight: 600 }}>
               {pendingBackup === Infinity ? 'Aún no has hecho ninguna copia de tus datos' : `Hace ${pendingBackup} días que no haces copia`}
             </div>
@@ -72,7 +72,7 @@ export default function Hoy({ openWorkout, openFood, onStartTest, now }) {
 
       {profileIncomplete ? (
         <Card onClick={() => setProfileOpen(true)} style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          <UserRound size={20} color={t.accent} aria-hidden="true" style={{ flex: 'none' }} />
+          <UserRound size={20} color={t.accentInk} aria-hidden="true" style={{ flex: 'none' }} />
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ fontSize: 15, fontWeight: 600 }}>Completa tu perfil</div>
             <div style={{ fontSize: 13, color: t.muted, marginTop: 2 }}>Sexo, edad y estatura: con eso la app calcula tus calorías y tu % de grasa.</div>
@@ -83,13 +83,13 @@ export default function Hoy({ openWorkout, openFood, onStartTest, now }) {
 
       <GuidelinesCard items={pauta} title="Pauta de hoy" openWorkout={openWorkout} openFood={openFood} onStartTest={onStartTest} />
 
-      <Card style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <Card hero style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         <Row>
           <H2>Peso de hoy</H2>
           {todayBw ? <Btn variant="ghost" size="sm" onClick={() => setBwOpen(true)}>Cambiar</Btn> : null}
         </Row>
         {todayBw ? (
-          <div style={{ fontFamily: t.fontDisplay, fontSize: 36, fontWeight: 600, lineHeight: 1, textShadow: t.glow }}>{fmtNum(todayBw.kg)} kg</div>
+          <div style={{ ...t.display, fontSize: 36 * t.displayScale, lineHeight: 1, textShadow: t.glow }}>{fmtNum(todayBw.kg)} kg</div>
         ) : (
           <Row>
             <Muted>{lastBw ? `Último: ${fmtNum(lastBw.kg)} kg · ${fmtDateRelative(lastBw.date)}` : 'Aún no has registrado tu peso.'}</Muted>
@@ -101,10 +101,10 @@ export default function Hoy({ openWorkout, openFood, onStartTest, now }) {
       {food ? <FoodToday food={food} data={data} today={today} onOpen={openFood ? () => openFood(null) : undefined} /> : null}
 
       {active ? (
-        <Card style={{ display: 'flex', flexDirection: 'column', gap: 12, borderColor: t.accent }}>
+        <Card style={{ display: 'flex', flexDirection: 'column', gap: 12, borderColor: t.accentInk }}>
           <div>
             <Muted>Entreno en curso · {fmtClock(now - active.startedAt)}</Muted>
-            <div style={{ fontFamily: t.fontDisplay, fontSize: 22, fontWeight: 600, marginTop: 2 }}>{sessionTitle(data, active)}</div>
+            <div style={{ ...t.display, fontSize: 22 * t.displayScale, marginTop: 2 }}>{sessionTitle(data, active)}</div>
           </div>
           <Btn variant="primary" size="lg" full icon={Play} onClick={() => openWorkout(active.id)}>Continuar entreno</Btn>
         </Card>
@@ -115,10 +115,10 @@ export default function Hoy({ openWorkout, openFood, onStartTest, now }) {
             <Muted>Esta semana: {sug.done} de {sug.goal}</Muted>
           </Row>
           {suggested ? (
-            <Card style={{ display: 'flex', flexDirection: 'column', gap: 12, borderColor: `${t.accent}99` }}>
+            <Card style={{ display: 'flex', flexDirection: 'column', gap: 12, borderColor: `${t.accentInk}99` }}>
               <div>
                 {sug.extra ? <Muted>Ya cumpliste tus {sug.goal} entrenos de la semana. Si te apetece, el extra:</Muted> : null}
-                <div style={{ fontFamily: t.fontDisplay, fontSize: 24, fontWeight: 600, marginTop: 2 }}>{suggested.name}</div>
+                <div style={{ ...t.display, fontSize: 24 * t.displayScale, marginTop: 2 }}>{suggested.name}</div>
                 <div style={{ fontSize: 13, color: t.muted, marginTop: 4, lineHeight: 1.4 }}>
                   {suggested.items.map((it) => exerciseById(data, it.exerciseId)?.name).filter(Boolean).join(' · ')}
                 </div>
@@ -138,7 +138,7 @@ export default function Hoy({ openWorkout, openFood, onStartTest, now }) {
           <Btn variant={suggested ? 'secondary' : 'primary'} size={suggested ? 'md' : 'lg'} full icon={Play} onClick={() => start({})}>Entreno libre</Btn>
           {lastSession ? (
             <Card onClick={() => start({ fromSessionId: lastSession.id })} style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-              <Repeat size={20} color={t.accent} aria-hidden="true" style={{ flex: 'none' }} />
+              <Repeat size={20} color={t.accentInk} aria-hidden="true" style={{ flex: 'none' }} />
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontSize: 15, fontWeight: 600 }}>Repetir el último</div>
                 <div style={{ fontSize: 13, color: t.muted, marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
@@ -155,7 +155,7 @@ export default function Hoy({ openWorkout, openFood, onStartTest, now }) {
                 <div style={{ fontSize: 15, fontWeight: 600 }}>{r.name}</div>
                 <div style={{ fontSize: 13, color: t.muted, marginTop: 2 }}>{plural(r.items.length, 'ejercicio', 'ejercicios')} · {plural(r.items.reduce((a, it) => a + (it.sets || 0), 0), 'serie', 'series')}</div>
               </div>
-              <span style={{ fontSize: 13, fontWeight: 600, color: t.accent }}>Empezar</span>
+              <span style={{ fontSize: 13, fontWeight: 600, color: t.accentInk }}>Empezar</span>
             </Card>
           )) : (
             <Muted>Aún no tienes rutinas. Al terminar un entreno libre puedes guardarlo como rutina, o crear una ahora.</Muted>
@@ -203,15 +203,15 @@ function FoodToday({ food, data, today, onOpen }) {
   const pct = (v, target) => (target ? Math.min(100, (v / target) * 100) : 0);
   const bar = (v, target) => (
     <div aria-hidden="true" style={{ height: 6, borderRadius: 3, background: t.surfaceAlt, overflow: 'hidden', marginTop: 4 }}>
-      <div style={{ width: `${pct(v, target)}%`, height: '100%', background: t.accent }} />
+      <div style={{ width: `${pct(v, target)}%`, height: '100%', background: t.mark }} />
     </div>
   );
   return (
     <Card onClick={onOpen} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
       <Row>
         <Row gap={10} justify="flex-start">
-          <Utensils size={20} color={t.accent} aria-hidden="true" />
-          <span style={{ fontFamily: t.fontDisplay, fontSize: 20, fontWeight: 600 }}>Comida de hoy</span>
+          <Utensils size={20} color={t.accentInk} aria-hidden="true" />
+          <span style={{ ...t.display, fontSize: 20 * t.displayScale }}>Comida de hoy</span>
         </Row>
         <ChevronRight size={18} color={t.muted} aria-hidden="true" />
       </Row>

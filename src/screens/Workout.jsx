@@ -3,7 +3,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { ChevronDown, Check, Plus, Minus, Trash2, ArrowUp, ArrowDown, Trophy, TrendingUp } from 'lucide-react';
-import { useTheme } from '../ui/theme';
+import { useTheme, ThemeContext, fieldTheme } from '../ui/theme';
 import {
   useApp, Btn, IconBtn, Card, Row, Muted, Label, NumInput, Stepper, Sheet, ConfirmSheet, Chips, TextArea, TextInput, Segmented,
 } from '../ui/kit';
@@ -124,13 +124,17 @@ export default function Workout({ sessionId, onClose, onFinished }) {
   };
   const resting = !editMode && restEndsAt && restEndsAt > now;
 
+  // En B y C la cabecera va sobre el bloque de color; la franja de la hora, no.
+  const headTheme = t.field ? fieldTheme(t) : t;
   const header = (
-    <header style={{ position: 'sticky', top: 0, zIndex: 5, background: t.bg, padding: 'calc(env(safe-area-inset-top) + 8px) 12px 12px 4px', display: 'flex', flexDirection: 'column', gap: 10 }}>
+    <header style={{ position: 'sticky', top: 0, zIndex: 5, background: t.bg, paddingTop: 'env(safe-area-inset-top)' }}>
+    <ThemeContext.Provider value={headTheme}>
+    <div style={{ background: t.field || t.bg, color: headTheme.text, padding: '8px 12px 12px 4px', display: 'flex', flexDirection: 'column', gap: 10 }}>
       <Row gap={6}>
         <IconBtn icon={ChevronDown} label={editMode ? 'Volver' : 'Minimizar el entreno'} onClick={onClose} />
         <div style={{ flex: 1, minWidth: 0 }}>
           <Muted>{editMode ? `Editando · ${fmtDateLong(session.date)}` : `${fmtDateLong(session.date)} · ${fmtClock(now - session.startedAt)}`}</Muted>
-          <div style={{ fontFamily: t.fontDisplay, fontSize: 22, fontWeight: 600, lineHeight: 1.2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+          <div style={{ ...t.display, fontSize: 22 * t.displayScale, lineHeight: 1.2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
             {sessionTitle(data, session)}
           </div>
         </div>
@@ -140,7 +144,7 @@ export default function Workout({ sessionId, onClose, onFinished }) {
       </Row>
       {exIds.length ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, paddingLeft: 12 }}>
-          <Row style={{ fontSize: 13, color: t.muted }}>
+          <Row style={{ fontSize: 13, color: headTheme.muted }}>
             <span>Ejercicio {current + 1} de {exIds.length}</span>
             <span>{doneCount} de {plural(allSets.length, 'serie', 'series')}</span>
           </Row>
@@ -148,12 +152,14 @@ export default function Workout({ sessionId, onClose, onFinished }) {
             {exIds.map((id) => {
               const ss = allSets.filter((s) => s.exerciseId === id);
               const d = ss.filter((s) => s.done).length;
-              const bg = ss.length && d === ss.length ? t.accent : d ? `${t.accent}8C` : t.border;
+              const bg = ss.length && d === ss.length ? headTheme.mark : d ? `${headTheme.mark}8C` : t.field ? 'rgba(0,0,0,0.15)' : t.line;
               return <div key={id} style={{ height: 4, borderRadius: 2, background: bg }} />;
             })}
           </div>
         </div>
       ) : null}
+    </div>
+    </ThemeContext.Provider>
     </header>
   );
 
@@ -163,7 +169,7 @@ export default function Workout({ sessionId, onClose, onFinished }) {
       <main style={{ padding: '4px 16px 0', display: 'flex', flexDirection: 'column', gap: 12 }}>
         {exIds.length === 0 ? (
           <Card style={{ display: 'flex', flexDirection: 'column', gap: 12, alignItems: 'flex-start' }}>
-            <div style={{ fontFamily: t.fontDisplay, fontSize: 20, fontWeight: 600 }}>Añade tu primer ejercicio</div>
+            <div style={{ ...t.display, fontSize: 20 * t.displayScale }}>Añade tu primer ejercicio</div>
             <Muted>Elige de la lista o crea uno nuevo. Puedes ir añadiendo más sobre la marcha.</Muted>
             <Btn variant="primary" icon={Plus} onClick={() => setPicking(true)}>Añadir ejercicio</Btn>
           </Card>
@@ -219,7 +225,7 @@ function CollapsedExercise({ index, exerciseId, session, onOpen }) {
   return (
     <button type="button" onClick={onOpen}
       style={{ width: '100%', minHeight: 52, display: 'flex', alignItems: 'center', gap: 12, padding: '10px 12px',
-        background: 'transparent', border: `1px solid ${t.surfaceAlt}`, borderRadius: 14, color: t.text, textAlign: 'left' }}>
+        background: 'transparent', border: `1px solid ${t.line}`, borderRadius: 14, color: t.text, textAlign: 'left' }}>
       <span style={{ width: 26, height: 26, flex: 'none', borderRadius: 13, display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
         background: complete ? t.accent : t.surfaceAlt, color: complete ? t.accentText : t.muted, fontSize: 13, fontWeight: 700 }}>
         {complete ? <Check size={16} aria-hidden="true" /> : index + 1}
@@ -246,7 +252,7 @@ function ExerciseBlock({ index, exerciseId, session, mode, editMode, onRemove, o
     <Card style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <Row align="flex-start" gap={4}>
         <div style={{ flex: 1, minWidth: 0 }}>
-          <h2 style={{ margin: 0, fontFamily: t.fontDisplay, fontSize: 21, lineHeight: 1.15, fontWeight: 600 }}>{ex ? ex.name : 'Ejercicio'}</h2>
+          <h2 style={{ margin: 0, ...t.display, fontSize: 21 * t.displayScale, lineHeight: 1.15 }}>{ex ? ex.name : 'Ejercicio'}</h2>
           <Muted style={{ marginTop: 3 }}>{ex ? `${ex.group} · ${kindText}${pk ? ` · ${ex.repMin}–${ex.repMax} reps` : ''}` : ''}</Muted>
         </div>
         <IconBtn icon={ArrowUp} label="Mover arriba" size={36} disabled={index === 0}
@@ -259,7 +265,7 @@ function ExerciseBlock({ index, exerciseId, session, mode, editMode, onRemove, o
         <span>{last ? `Última vez (${fmtDateRelative(last.session.date).toLowerCase()}): ${describeSets(kind, last.sets, pk)}` : 'Primera vez con este ejercicio.'}</span>
         {prog ? (
           <span style={{ display: 'flex', gap: 6, alignItems: 'flex-start', color: t.text, fontWeight: 600 }}>
-            <TrendingUp size={15} color={t.accent} aria-hidden="true" style={{ flex: 'none', marginTop: 1 }} />{prog.text}
+            <TrendingUp size={15} color={t.accentInk} aria-hidden="true" style={{ flex: 'none', marginTop: 1 }} />{prog.text}
           </span>
         ) : null}
         {!last && kind === 'weight_reps' && !editMode ? (
@@ -318,23 +324,23 @@ function SetListMode({ exerciseId, kind, pk, session, last, editMode, onStartRes
           <div key={s.id} style={{ display: 'grid', gridTemplateColumns: cols, gap: 8, alignItems: 'center' }}>
             <span style={{ ...cell, color: isNext ? t.text : t.muted, fontWeight: isNext ? 700 : 400 }}>
               {s.done && records.has(s.id)
-                ? <Trophy size={16} color={t.accent} aria-label={`Serie ${s.n}: récord`} style={{ verticalAlign: 'middle' }} />
+                ? <Trophy size={16} color={t.accentInk} aria-label={`Serie ${s.n}: récord`} style={{ verticalAlign: 'middle' }} />
                 : s.n}
             </span>
             <span style={cell}>{shortLabel(kind, prev, pk)}</span>
             {kind === 'weight_reps' ? (
               <NumInput value={pk ? (s.plates ?? (s.kg != null ? round(s.kg / pk, 2) : null)) : s.kg}
                 placeholder={pk ? ph.plates : ph.kg} ariaLabel={`${pk ? 'Placas' : 'Kg'} de la serie ${s.n}`}
-                style={{ ...(isNext ? { borderColor: t.accent } : null), ...inputStyle }}
+                style={{ ...(isNext ? { borderColor: t.accentInk } : null), ...inputStyle }}
                 onChange={(v) => setData((d) => updateSet(d, s.id, loadPatch(v, pk)))} />
             ) : null}
             {kind === 'time' ? (
               <NumInput decimal={false} value={s.sec} placeholder={ph.sec} ariaLabel={`Segundos de la serie ${s.n}`}
-                style={{ ...(isNext ? { borderColor: t.accent } : null), ...inputStyle }}
+                style={{ ...(isNext ? { borderColor: t.accentInk } : null), ...inputStyle }}
                 onChange={(v) => setData((d) => updateSet(d, s.id, { sec: v }))} />
             ) : (
               <NumInput decimal={false} value={s.reps} placeholder={ph.reps} ariaLabel={`Repeticiones de la serie ${s.n}`}
-                style={{ ...(isNext && kind !== 'weight_reps' ? { borderColor: t.accent } : null), ...inputStyle }}
+                style={{ ...(isNext && kind !== 'weight_reps' ? { borderColor: t.accentInk } : null), ...inputStyle }}
                 onChange={(v) => setData((d) => updateSet(d, s.id, { reps: v }))} />
             )}
             {editMode ? (
@@ -398,7 +404,7 @@ function SingleSetMode({ exerciseId, kind, pk, session, last, onStartRest, onNex
     body = (
       <>
         <Row align="baseline">
-          <div style={{ fontFamily: t.fontDisplay, fontSize: 26, fontWeight: 600 }}>Serie {pending.n} <span style={{ color: t.muted, fontSize: 18 }}>de {sets.length}</span></div>
+          <div style={{ ...t.display, fontSize: 26 * t.displayScale }}>Serie {pending.n} <span style={{ color: t.muted, fontSize: 18 }}>de {sets.length}</span></div>
           <Muted>{prev ? `Anterior: ${setLabel(kind, prev, pk)}` : ''}</Muted>
         </Row>
         <div style={{ display: 'grid', gridTemplateColumns: kind === 'weight_reps' ? 'repeat(2, minmax(0, 1fr))' : 'minmax(0, 1fr)', gap: 10 }}>
@@ -439,8 +445,8 @@ function SingleSetMode({ exerciseId, kind, pk, session, last, onStartRest, onNex
               style={{ minHeight: 36, padding: '0 10px', borderRadius: 10, border: 'none', background: t.surfaceAlt, color: t.text,
                 fontSize: 13, fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
               {records.has(s.id)
-                ? <Trophy size={14} color={t.accent} aria-hidden="true" />
-                : <Check size={14} color={t.accent} aria-hidden="true" />}
+                ? <Trophy size={14} color={t.accentInk} aria-hidden="true" />
+                : <Check size={14} color={t.accentInk} aria-hidden="true" />}
               {s.n} · {setLabel(kind, s, pk)}
             </button>
           ))}
@@ -488,21 +494,23 @@ function SetEditSheet({ set, kind, pk, step, onClose }) {
 
 // ---------- barra de descanso ----------
 function RestBar({ session, now }) {
-  const t = useTheme();
+  const t0 = useTheme();
+  const t = t0.field ? fieldTheme(t0) : t0;
   const { setData } = useApp();
   const remaining = session.restEndsAt - now;
   const shift = (ms) => setData((d) => updateSession(d, session.id, {
     restEndsAt: session.restEndsAt + ms > Date.now() + 1000 ? session.restEndsAt + ms : null,
   }));
-  const small = { height: 44, padding: '0 12px', borderRadius: 12, border: 'none', background: t.surfaceAlt, color: t.text, fontSize: 13, fontWeight: 600 };
+  const small = { height: 44, padding: '0 12px', borderRadius: t.btnRadius, border: 'none', background: t.surfaceAlt, color: t.text, fontSize: 13, fontWeight: 600 };
   return (
     <div role="timer" aria-label="Descanso"
-      style={{ position: 'fixed', left: 0, right: 0, bottom: 0, zIndex: 20, background: t.surface, borderTop: `1px solid ${t.border}`,
+      style={{ position: 'fixed', left: 0, right: 0, bottom: 0, zIndex: 20, background: t0.field || t.surface, color: t.text,
+        borderTop: t0.field ? 'none' : `1px solid ${t.border}`,
         padding: '12px 16px calc(12px + env(safe-area-inset-bottom))' }}>
       <div style={{ maxWidth: 640, margin: '0 auto', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
         <div>
           <div style={{ fontSize: 12, color: t.muted }}>Descanso</div>
-          <div style={{ fontFamily: t.fontDisplay, fontSize: 32, lineHeight: 1.05, fontWeight: 600, fontVariantNumeric: 'tabular-nums', textShadow: t.glow }}>
+          <div style={{ ...t.display, fontSize: 32 * t.displayScale, lineHeight: 1.05, fontVariantNumeric: 'tabular-nums', textShadow: t.glow }}>
             {fmtClock(remaining + 999)}
           </div>
         </div>

@@ -3,7 +3,7 @@
 
 import React, { useRef, useState } from 'react';
 import { ChevronRight, Plus, Download, Upload, RefreshCw, Check, Activity } from 'lucide-react';
-import { useTheme, ACCENTS } from '../ui/theme';
+import { useTheme, makeTheme, contrast, STYLES, accentOptions } from '../ui/theme';
 import { useApp, H1, H2, Btn, Card, Row, Muted, Label, Segmented, Chips, ConfirmSheet } from '../ui/kit';
 import { ExercisesSheet, RoutineEditorSheet } from './sheets';
 import { ProfileSheet, CycleSheet, BodyNumbers, usePlanCreator } from './perfil';
@@ -32,7 +32,7 @@ function profileSummary(p) {
 
 const rowStyle = (t, border) => ({
   minHeight: 48, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, background: 'transparent', border: 'none',
-  borderTop: border ? `1px solid ${t.surfaceAlt}` : 'none', color: t.text, fontSize: 15, padding: '8px 0', textAlign: 'left',
+  borderTop: border ? `1px solid ${t.line}` : 'none', color: t.text, fontSize: 15, padding: '8px 0', textAlign: 'left',
 });
 
 function targetText(data, food) {
@@ -44,6 +44,35 @@ function targetText(data, food) {
 function storageText(data, food) {
   const kb = (JSON.stringify(data).length + JSON.stringify(food).length) / 1024;
   return kb < 1024 ? `${fmtNum(kb, 0)} KB` : `${fmtNum(kb / 1024, 1)} MB`;
+}
+
+const STYLE_NOTES = {
+  A: 'Oscuro y dorado, con títulos de libro. El de Mis Finanzas.',
+  B: 'Blanco, letra geométrica y un bloque de color para la cifra principal.',
+  C: 'Póster de gym: títulos en mayúsculas, bordes gruesos y colores fuertes.',
+};
+
+// Muestra de un estilo: su fondo, su bloque de color y "Aa" con su letra, en el modo actual.
+function StyleTile({ styleKey, settings, mode, active, onPick }) {
+  const t = useTheme();
+  const pt = makeTheme({ ...settings, style: styleKey, mode });
+  const block = pt.field
+    ? { background: pt.field, color: pt.fieldText, border: styleKey === 'C' ? `2px solid ${pt.border}` : 'none' }
+    : { background: pt.surface, color: pt.accentInk, border: `1px solid ${pt.border}` };
+  return (
+    <button type="button" role="radio" aria-checked={active} aria-label={STYLES[styleKey].label} onClick={onPick}
+      style={{ flex: 1, minWidth: 0, minHeight: 104, padding: 8, borderRadius: 14, background: pt.bg, color: pt.text, textAlign: 'left',
+        border: active ? `2px solid ${t.text}` : `2px solid ${t.surface}`, boxShadow: `0 0 0 1px ${t.border}`,
+        display: 'flex', flexDirection: 'column', gap: 6, position: 'relative' }}>
+      <span aria-hidden="true" style={{ ...block, borderRadius: Math.min(pt.radius, 10), height: 52, display: 'flex', alignItems: 'center', justifyContent: 'center',
+        ...pt.display, fontSize: 24 * pt.displayScale, lineHeight: 1 }}>Aa</span>
+      <span style={{ fontSize: 12, lineHeight: 1.25, fontWeight: 600 }}>{styleKey} · {STYLES[styleKey].short}</span>
+      {active ? (
+        <span aria-hidden="true" style={{ position: 'absolute', top: 4, right: 4, width: 20, height: 20, borderRadius: 10, background: t.text, color: t.bg,
+          display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}><Check size={13} /></span>
+      ) : null}
+    </button>
+  );
 }
 
 function importText({ data, food }) {
@@ -64,6 +93,9 @@ export default function Ajustes({ onStartTest, onRepeatOnboarding }) {
   const [foodsOpen, setFoodsOpen] = useState(false);
   const [targetOpen, setTargetOpen] = useState(false);
   const setSetting = (patch) => setData((d) => ({ ...d, settings: { ...d.settings, ...patch } }));
+  const style = STYLES[s.style] ? s.style : 'A';
+  const accentKey = STYLES[style].accentKey;
+  const currentAccent = s[accentKey] || STYLES[style].defaultAccent;
   const [profileOpen, setProfileOpen] = useState(false);
   const [cycleOpen, setCycleOpen] = useState(false);
   const createPlan = usePlanCreator();
@@ -149,7 +181,7 @@ export default function Ajustes({ onStartTest, onRepeatOnboarding }) {
         <div style={{ fontSize: 15, lineHeight: 1.45 }}>{profileSummary(data.profile)}</div>
         {data.profile && data.profile.startDate ? <Muted>Día 0: {fmtDateLong(data.profile.startDate)}</Muted> : null}
         <BodyNumbers stats={bodyStats(data)} />
-        <div style={{ borderTop: `1px solid ${t.surfaceAlt}`, paddingTop: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <div style={{ borderTop: `1px solid ${t.line}`, paddingTop: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
           <Btn full icon={Activity} onClick={onStartTest} disabled={!!active || !onStartTest}>Hacer la prueba de fuerza</Btn>
           <Muted style={{ textAlign: 'center' }}>
             {active ? 'Termina antes el entreno en curso.' : lastTest ? `Última: ${fmtDateLong(lastTest.date)}. Repítela cada 4 a 8 semanas.` : 'Aún no la has hecho: es parte de tu punto de partida.'}
@@ -220,24 +252,29 @@ export default function Ajustes({ onStartTest, onRepeatOnboarding }) {
         </div>
         <div>
           <Label>Estilo</Label>
-          <div style={{ fontSize: 15 }}>A · Familia Mis Finanzas</div>
+          <div role="radiogroup" aria-label="Estilo" style={{ display: 'flex', gap: 8 }}>
+            {Object.keys(STYLES).map((key) => (
+              <StyleTile key={key} styleKey={key} settings={s} mode={t.mode} active={style === key} onPick={() => setSetting({ style: key })} />
+            ))}
+          </div>
+          <Muted style={{ marginTop: 8, lineHeight: 1.45 }}>{STYLE_NOTES[style]}</Muted>
         </div>
         <div>
-          <Label>Color de acento</Label>
-          <div role="radiogroup" aria-label="Color de acento" style={{ display: 'flex', gap: 10 }}>
-            {Object.entries(ACCENTS).map(([key, a]) => {
-              const active = s.accent === key;
+          <Label>{style === 'B' ? 'Color del bloque' : 'Color de acento'}</Label>
+          <div role="radiogroup" aria-label={style === 'B' ? 'Color del bloque' : 'Color de acento'} style={{ display: 'flex', gap: 10 }}>
+            {accentOptions(style, t.mode).map((a) => {
+              const active = currentAccent === a.key;
+              const ink = contrast(a.color, '#0B0B10') >= contrast(a.color, '#FFFFFF') ? '#0B0B10' : '#FFFFFF';
               return (
-                <button key={key} type="button" role="radio" aria-checked={active} aria-label={a.label} onClick={() => setSetting({ accent: key })}
+                <button key={a.key} type="button" role="radio" aria-checked={active} aria-label={a.label} onClick={() => setSetting({ [accentKey]: a.key })}
                   style={{ width: 44, height: 44, borderRadius: 22, border: active ? `2px solid ${t.text}` : `2px solid ${t.surface}`,
-                    background: a[t.mode].accent, boxShadow: `0 0 0 1px ${t.border}`, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', color: t.accentText }}>
+                    background: a.color, boxShadow: `0 0 0 1px ${t.border}`, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', color: ink }}>
                   {active ? <Check size={18} aria-hidden="true" /> : null}
                 </button>
               );
             })}
           </div>
         </div>
-        <Muted>Los estilos B (blanco y menta) y C (póster de gym) llegan más adelante.</Muted>
       </Card>
 
       <Card style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
@@ -248,7 +285,7 @@ export default function Ajustes({ onStartTest, onRepeatOnboarding }) {
           <ChevronRight size={18} color={t.muted} aria-hidden="true" />
         </button>
         <button type="button" onClick={() => setCycleOpen(true)}
-          style={{ minHeight: 48, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, background: 'transparent', border: 'none', borderTop: `1px solid ${t.surfaceAlt}`, color: t.text, fontSize: 15, padding: '8px 0', textAlign: 'left' }}>
+          style={{ minHeight: 48, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, background: 'transparent', border: 'none', borderTop: `1px solid ${t.line}`, color: t.text, fontSize: 15, padding: '8px 0', textAlign: 'left' }}>
           <span>Turno de rutinas <span style={{ color: t.muted }}>{cycle.length ? `· ${cycle.map((r) => r.name).join(', ')}` : '· sin turno'}</span></span>
           <ChevronRight size={18} color={t.muted} aria-hidden="true" style={{ flex: 'none' }} />
         </button>
@@ -257,7 +294,7 @@ export default function Ajustes({ onStartTest, onRepeatOnboarding }) {
         ) : null}
         {data.routines.map((r) => (
           <button key={r.id} type="button" onClick={() => setRoutine(r)}
-            style={{ minHeight: 48, display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: 'transparent', border: 'none', borderTop: `1px solid ${t.surfaceAlt}`, color: t.text, fontSize: 15, padding: '8px 0', textAlign: 'left' }}>
+            style={{ minHeight: 48, display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: 'transparent', border: 'none', borderTop: `1px solid ${t.line}`, color: t.text, fontSize: 15, padding: '8px 0', textAlign: 'left' }}>
             <span>{r.name} <span style={{ color: t.muted }}>· {plural(r.items.length, 'ejercicio', 'ejercicios')}</span></span>
             <ChevronRight size={18} color={t.muted} aria-hidden="true" />
           </button>
