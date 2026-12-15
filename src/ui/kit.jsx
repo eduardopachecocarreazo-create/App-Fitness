@@ -317,8 +317,30 @@ function unlockBody() {
   window.scrollTo(0, savedScrollY);
 }
 
+// La parte de la pantalla que se ve. En el iPhone el teclado no empuja lo que está fijo
+// abajo: se pone encima y lo tapa. El "visual viewport" dice cuánto queda libre, y la
+// hoja se coloca ahí, justo encima del teclado. null = sin datos (se usa la pantalla entera).
+function useVisibleArea(active) {
+  const [area, setArea] = useState(null);
+  useEffect(() => {
+    const v = typeof window !== 'undefined' ? window.visualViewport : null;
+    if (!active || !v) return undefined;
+    const update = () => {
+      const full = document.documentElement.clientHeight || window.innerHeight;
+      setArea({ top: v.offsetTop, height: v.height, keyboard: full - v.height > 120 });
+    };
+    update();
+    v.addEventListener('resize', update);
+    v.addEventListener('scroll', update);
+    return () => { v.removeEventListener('resize', update); v.removeEventListener('scroll', update); };
+  }, [active]);
+  return area;
+}
+
 export function Sheet({ open, onClose, title, children, footer, z = 50 }) {
   const t = useTheme();
+  const area = useVisibleArea(open);
+  const kb = !!(area && area.keyboard);
   useEffect(() => {
     if (!open) return undefined;
     lockBody();
@@ -327,18 +349,25 @@ export function Sheet({ open, onClose, title, children, footer, z = 50 }) {
     return () => { window.removeEventListener('keydown', onKey); unlockBody(); };
   }, [open]);
   if (!open) return null;
+  // Al escribir en un campo que quedó abajo, se trae a la vista cuando el teclado ya subió.
+  const onFocus = (e) => {
+    const el = e.target;
+    if (el && el.matches && el.matches('input, textarea, select')) setTimeout(() => el.scrollIntoView({ block: 'nearest' }), 320);
+  };
   return (
     <div role="dialog" aria-modal="true" aria-label={title}
-      style={{ position: 'fixed', inset: 0, zIndex: z, display: 'flex', flexDirection: 'column', justifyContent: 'flex-end' }}>
+      style={{ position: 'fixed', zIndex: z, display: 'flex', flexDirection: 'column', justifyContent: 'flex-end',
+        ...(area ? { left: 0, right: 0, top: area.top, height: area.height } : { inset: 0 }) }}>
       <div onClick={onClose} style={{ position: 'absolute', inset: 0, background: t.scrim }} />
       <div style={{ position: 'relative', background: t.surface, color: t.text, borderTop: `1px solid ${t.border}`,
-        borderRadius: '22px 22px 0 0', maxHeight: '90vh', display: 'flex', flexDirection: 'column',
-        paddingBottom: 'env(safe-area-inset-bottom)', width: '100%', maxWidth: 640, margin: '0 auto' }}>
+        borderRadius: '22px 22px 0 0', maxHeight: kb ? 'calc(100% - 8px)' : '90%', display: 'flex', flexDirection: 'column',
+        paddingBottom: kb ? 0 : 'env(safe-area-inset-bottom)', width: '100%', maxWidth: 640, margin: '0 auto' }}>
         <Row style={{ padding: '14px 8px 8px 16px' }}>
           <H2>{title}</H2>
           <IconBtn icon={X} label="Cerrar" onClick={onClose} />
         </Row>
-        <div style={{ overflowY: 'auto', WebkitOverflowScrolling: 'touch', padding: '4px 16px 16px', display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <div onFocus={onFocus}
+          style={{ overflowY: 'auto', WebkitOverflowScrolling: 'touch', padding: '4px 16px 16px', display: 'flex', flexDirection: 'column', gap: 14, minHeight: 0 }}>
           {children}
         </div>
         {footer ? <div style={{ padding: '12px 16px', borderTop: `1px solid ${t.line}`, display: 'flex', gap: 8 }}>{footer}</div> : null}
