@@ -2,17 +2,17 @@
 // "Lista de series" y "Una serie cada vez". Plan, sección 4.2.
 
 import React, { useEffect, useRef, useState } from 'react';
-import { ChevronDown, Check, Plus, Minus, Trash2, ArrowUp, ArrowDown } from 'lucide-react';
+import { ChevronDown, Check, Plus, Minus, Trash2, ArrowUp, ArrowDown, Trophy, TrendingUp } from 'lucide-react';
 import { useTheme } from '../ui/theme';
 import {
   useApp, Btn, IconBtn, Card, Row, Muted, Label, NumInput, Stepper, Sheet, ConfirmSheet, Chips, TextArea, TextInput, Segmented,
 } from '../ui/kit';
 import { ExercisePickerSheet } from './sheets';
-import { fmtClock, fmtDateLong, fmtDateRelative, fmtDuration, fmtNum, fmtSec, KINDS, plural } from '../lib/data';
+import { fmtClock, fmtDateLong, fmtDateRelative, fmtDuration, fmtNum, fmtSec, KINDS, plural, round } from '../lib/data';
 import {
   sessionById, sessionTitle, exerciseById, setsOf, lastPerformance, describeSets, setLabel, placeholderFor, missingFor,
   updateSession, updateSet, addSet, removeSet, addExerciseToSession, removeExerciseFromSession, moveExercise,
-  finishSession, deleteSession, cleanEditedSession, doneSetsCount,
+  finishSession, deleteSession, cleanEditedSession, doneSetsCount, unitFor, loadValue, progressionFor, recordIds, STRENGTH_TEST,
 } from '../lib/workout';
 
 // ---------- reloj y sonido ----------
@@ -56,13 +56,33 @@ function beep() {
   } catch (e) { /* sin sonido */ }
 }
 
-const valuesFor = (set, ph) => ({ kg: set.kg ?? ph.kg ?? null, reps: set.reps ?? ph.reps ?? null, sec: set.sec ?? ph.sec ?? null });
-const shortLabel = (kind, s) => {
+// Valores de una serie: lo escrito o, si falta, lo sugerido. Con placas (pk), los kg
+// salen siempre de las placas.
+const valuesFor = (set, ph, pk = null) => {
+  const v = {
+    kg: set.kg ?? ph.kg ?? null, plates: set.plates ?? ph.plates ?? null,
+    reps: set.reps ?? ph.reps ?? null, sec: set.sec ?? ph.sec ?? null,
+  };
+  if (pk) {
+    if (set.plates == null && set.kg != null) v.plates = round(set.kg / pk, 2);
+    v.kg = v.plates == null ? null : round(v.plates * pk, 2);
+  }
+  return v;
+};
+// Cambiar el peso de una serie: con placas se guardan las placas y los kg que salen.
+const loadPatch = (v, pk) => (pk ? { plates: v, kg: v == null ? null : round(v * pk, 2) } : { kg: v });
+const shortLabel = (kind, s, pk = null) => {
   if (!s) return '—';
-  if (kind === 'weight_reps') return `${fmtNum(s.kg)} × ${s.reps}`;
+  if (kind === 'weight_reps') return `${fmtNum(loadValue(s, pk), 2)} × ${s.reps}`;
   if (kind === 'time') return fmtSec(s.sec);
   return String(s.reps);
 };
+
+// ¿Esta serie, marcada como hecha con estos valores, sería un récord?
+function wouldBeRecord(data, set, values) {
+  const next = updateSet(data, set.id, { ...values, done: true });
+  return recordIds(next).has(set.id);
+}
 
 export default function Workout({ sessionId, onClose, onFinished }) {
   const t = useTheme();
@@ -149,6 +169,16 @@ export default function Workout({ sessionId, onClose, onFinished }) {
           </Card>
         ) : null}
 
+        {session.test && !editMode ? (
+          <Card style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <div style={{ fontSize: 16, fontWeight: 600 }}>Cómo se hace la prueba</div>
+            <ul style={{ margin: 0, paddingLeft: 18, fontSize: 14, lineHeight: 1.5 }}>
+              {STRENGTH_TEST.map((x) => <li key={x.exerciseId}>{x.how}</li>)}
+            </ul>
+            <Muted style={{ lineHeight: 1.45 }}>Calienta 5 minutos antes y descansa lo que necesites entre un ejercicio y otro.</Muted>
+          </Card>
+        ) : null}
+
         {exIds.map((exId, i) => (i === current
           ? <ExerciseBlock key={exId} index={i} exerciseId={exId} session={session} mode={mode} editMode={editMode}
               onRemove={() => setRemoveEx(exId)} onStartRest={startRest} onNext={() => setCurrent(i + 1)}
@@ -182,6 +212,7 @@ function CollapsedExercise({ index, exerciseId, session, onOpen }) {
   const t = useTheme();
   const { data } = useApp();
   const ex = exerciseById(data, exerciseId);
+  const pk = unitFor(data, ex);
   const ss = setsOf(data, session.id, exerciseId);
   const done = ss.filter((s) => s.done);
   const complete = ss.length > 0 && done.length === ss.length;
@@ -195,7 +226,7 @@ function CollapsedExercise({ index, exerciseId, session, onOpen }) {
       </span>
       <span style={{ flex: 1, minWidth: 0, fontSize: 15 }}>{ex ? ex.name : 'Ejercicio'}</span>
       <span style={{ fontSize: 13, color: t.muted, flex: 'none' }}>
-        {done.length ? describeSets(ex ? ex.kind : 'reps', done) : plural(ss.length, 'serie', 'series')}
+        {done.length ? describeSets(ex ? ex.kind : 'reps', done, pk) : plural(ss.length, 'serie', 'series')}
       </span>
     </button>
   );
@@ -207,13 +238,16 @@ function ExerciseBlock({ index, exerciseId, session, mode, editMode, onRemove, o
   const { data, setData } = useApp();
   const ex = exerciseById(data, exerciseId);
   const kind = ex ? ex.kind : 'reps';
+  const pk = unitFor(data, ex);
   const last = lastPerformance(data, exerciseId, session);
+  const prog = editMode ? null : progressionFor(data, exerciseId, session);
+  const kindText = pk ? `Máquina · placas de ${fmtNum(pk, 1)} kg` : kind === 'weight_reps' ? `Con peso · ${ex.repMin}–${ex.repMax} reps` : KINDS[kind];
   return (
     <Card style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <Row align="flex-start" gap={4}>
         <div style={{ flex: 1, minWidth: 0 }}>
           <h2 style={{ margin: 0, fontFamily: t.fontDisplay, fontSize: 21, lineHeight: 1.15, fontWeight: 600 }}>{ex ? ex.name : 'Ejercicio'}</h2>
-          <Muted style={{ marginTop: 3 }}>{ex ? `${ex.group} · ${KINDS[kind]}` : ''}</Muted>
+          <Muted style={{ marginTop: 3 }}>{ex ? `${ex.group} · ${kindText}${pk ? ` · ${ex.repMin}–${ex.repMax} reps` : ''}` : ''}</Muted>
         </div>
         <IconBtn icon={ArrowUp} label="Mover arriba" size={36} disabled={index === 0}
           onClick={() => setData((d) => moveExercise(d, session.id, index, -1))} />
@@ -221,35 +255,46 @@ function ExerciseBlock({ index, exerciseId, session, mode, editMode, onRemove, o
           onClick={() => setData((d) => moveExercise(d, session.id, index, 1))} />
         <IconBtn icon={Trash2} label="Quitar ejercicio" size={36} onClick={onRemove} />
       </Row>
-      <div style={{ fontSize: 13, background: t.surfaceAlt, borderRadius: 10, padding: '8px 12px', lineHeight: 1.4 }}>
-        {last ? `Última vez (${fmtDateRelative(last.session.date).toLowerCase()}): ${describeSets(kind, last.sets)}` : 'Primera vez con este ejercicio.'}
+      <div style={{ fontSize: 13, background: t.surfaceAlt, borderRadius: 10, padding: '8px 12px', lineHeight: 1.4, display: 'flex', flexDirection: 'column', gap: 4 }}>
+        <span>{last ? `Última vez (${fmtDateRelative(last.session.date).toLowerCase()}): ${describeSets(kind, last.sets, pk)}` : 'Primera vez con este ejercicio.'}</span>
+        {prog ? (
+          <span style={{ display: 'flex', gap: 6, alignItems: 'flex-start', color: t.text, fontWeight: 600 }}>
+            <TrendingUp size={15} color={t.accent} aria-hidden="true" style={{ flex: 'none', marginTop: 1 }} />{prog.text}
+          </span>
+        ) : null}
+        {!last && kind === 'weight_reps' && !editMode ? (
+          <span>Elige un peso con el que llegues a {ex.repMin}–{ex.repMax} repeticiones con buena técnica.</span>
+        ) : null}
       </div>
       {mode === 'single'
-        ? <SingleSetMode exerciseId={exerciseId} kind={kind} session={session} last={last} onStartRest={onStartRest} onNext={onNext} hasNext={hasNext} onFinish={onFinish} />
-        : <SetListMode exerciseId={exerciseId} kind={kind} session={session} last={last} editMode={editMode} onStartRest={onStartRest} />}
+        ? <SingleSetMode exerciseId={exerciseId} kind={kind} pk={pk} session={session} last={last} onStartRest={onStartRest} onNext={onNext} hasNext={hasNext} onFinish={onFinish} />
+        : <SetListMode exerciseId={exerciseId} kind={kind} pk={pk} session={session} last={last} editMode={editMode} onStartRest={onStartRest} />}
     </Card>
   );
 }
 
 // ---------- modo "Lista de series" ----------
-function SetListMode({ exerciseId, kind, session, last, editMode, onStartRest }) {
+function SetListMode({ exerciseId, kind, pk, session, last, editMode, onStartRest }) {
   const t = useTheme();
   const { data, setData, toast } = useApp();
   const sets = setsOf(data, session.id, exerciseId);
+  const records = recordIds(data);
   const cols = kind === 'weight_reps' ? '26px minmax(0, 1fr) 64px 64px 44px' : '26px minmax(0, 1fr) 84px 44px';
   const firstPending = sets.find((s) => !s.done);
   const toggle = (s, ph) => {
     if (s.done) { setData((d) => updateSet(d, s.id, { done: false })); return; }
-    const v = valuesFor(s, ph);
-    const miss = missingFor(kind, v);
+    const v = valuesFor(s, ph, pk);
+    const miss = missingFor(kind, v, !!pk);
     if (miss) { toast(miss); return; }
     unlockAudio();
+    const record = wouldBeRecord(data, s, v);
     setData((d) => updateSet(d, s.id, { ...v, done: true }));
     onStartRest();
+    if (record) toast(`¡Récord! ${setLabel(kind, v, pk)}`);
   };
   const copyLast = () => {
     const l = sets[sets.length - 1];
-    const v = l ? valuesFor(l, placeholderFor(data, session, l)) : null;
+    const v = l ? valuesFor(l, placeholderFor(data, session, l), pk) : null;
     setData((d) => addSet(d, session.id, exerciseId, v));
   };
   const removeLast = () => {
@@ -261,7 +306,7 @@ function SetListMode({ exerciseId, kind, session, last, editMode, onStartRest })
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
       <div style={{ display: 'grid', gridTemplateColumns: cols, gap: 8, fontSize: 12, color: t.muted, textAlign: 'center' }}>
         <span>Serie</span><span>Anterior</span>
-        {kind === 'weight_reps' ? <span>Kg</span> : null}
+        {kind === 'weight_reps' ? <span>{pk ? 'Placas' : 'Kg'}</span> : null}
         <span>{kind === 'time' ? 'Segundos' : 'Reps'}</span><span />
       </div>
       {sets.map((s) => {
@@ -271,12 +316,17 @@ function SetListMode({ exerciseId, kind, session, last, editMode, onStartRest })
         const inputStyle = s.done && !editMode ? { background: t.surfaceAlt, border: 'none' } : null;
         return (
           <div key={s.id} style={{ display: 'grid', gridTemplateColumns: cols, gap: 8, alignItems: 'center' }}>
-            <span style={{ ...cell, color: isNext ? t.text : t.muted, fontWeight: isNext ? 700 : 400 }}>{s.n}</span>
-            <span style={cell}>{shortLabel(kind, prev)}</span>
+            <span style={{ ...cell, color: isNext ? t.text : t.muted, fontWeight: isNext ? 700 : 400 }}>
+              {s.done && records.has(s.id)
+                ? <Trophy size={16} color={t.accent} aria-label={`Serie ${s.n}: récord`} style={{ verticalAlign: 'middle' }} />
+                : s.n}
+            </span>
+            <span style={cell}>{shortLabel(kind, prev, pk)}</span>
             {kind === 'weight_reps' ? (
-              <NumInput value={s.kg} placeholder={ph.kg} ariaLabel={`Kg de la serie ${s.n}`}
+              <NumInput value={pk ? (s.plates ?? (s.kg != null ? round(s.kg / pk, 2) : null)) : s.kg}
+                placeholder={pk ? ph.plates : ph.kg} ariaLabel={`${pk ? 'Placas' : 'Kg'} de la serie ${s.n}`}
                 style={{ ...(isNext ? { borderColor: t.accent } : null), ...inputStyle }}
-                onChange={(v) => setData((d) => updateSet(d, s.id, { kg: v }))} />
+                onChange={(v) => setData((d) => updateSet(d, s.id, loadPatch(v, pk)))} />
             ) : null}
             {kind === 'time' ? (
               <NumInput decimal={false} value={s.sec} placeholder={ph.sec} ariaLabel={`Segundos de la serie ${s.n}`}
@@ -312,36 +362,47 @@ function SetListMode({ exerciseId, kind, session, last, editMode, onStartRest })
 }
 
 // ---------- modo "Una serie cada vez" ----------
-function SingleSetMode({ exerciseId, kind, session, last, onStartRest, onNext, hasNext, onFinish }) {
+// Control de peso del modo "una serie cada vez": kg o placas según el ejercicio.
+function LoadStepper({ id, pk, v, step, onChange }) {
+  return pk
+    ? <Stepper id={id} label="Placas" value={v.plates} step={1} decimal onChange={(x) => onChange(loadPatch(x, pk))} />
+    : <Stepper id={id} label="Kg" value={v.kg} step={step} decimal onChange={(x) => onChange({ kg: x })} />;
+}
+
+function SingleSetMode({ exerciseId, kind, pk, session, last, onStartRest, onNext, hasNext, onFinish }) {
   const t = useTheme();
   const { data, setData, toast } = useApp();
   const [editing, setEditing] = useState(null);
   const sets = setsOf(data, session.id, exerciseId);
   const pending = sets.find((s) => !s.done);
   const done = sets.filter((s) => s.done);
-  const step = data.settings.weightStepKg || 2;
+  const records = recordIds(data);
+  const ex = exerciseById(data, exerciseId);
+  const step = (ex && ex.stepKg) || data.settings.weightStepKg || 2;
 
   let body;
   if (pending) {
     const ph = placeholderFor(data, session, pending);
-    const v = valuesFor(pending, ph);
+    const v = valuesFor(pending, ph, pk);
     const prev = last ? last.sets.find((x) => x.n === pending.n) : null;
     const set = (patch) => setData((d) => updateSet(d, pending.id, patch));
     const markDone = () => {
-      const miss = missingFor(kind, v);
+      const miss = missingFor(kind, v, !!pk);
       if (miss) { toast(miss); return; }
       unlockAudio();
+      const record = wouldBeRecord(data, pending, v);
       setData((d) => updateSet(d, pending.id, { ...v, done: true }));
       onStartRest();
+      if (record) toast(`¡Récord! ${setLabel(kind, v, pk)}`);
     };
     body = (
       <>
         <Row align="baseline">
           <div style={{ fontFamily: t.fontDisplay, fontSize: 26, fontWeight: 600 }}>Serie {pending.n} <span style={{ color: t.muted, fontSize: 18 }}>de {sets.length}</span></div>
-          <Muted>{prev ? `Anterior: ${setLabel(kind, prev)}` : ''}</Muted>
+          <Muted>{prev ? `Anterior: ${setLabel(kind, prev, pk)}` : ''}</Muted>
         </Row>
         <div style={{ display: 'grid', gridTemplateColumns: kind === 'weight_reps' ? 'repeat(2, minmax(0, 1fr))' : 'minmax(0, 1fr)', gap: 10 }}>
-          {kind === 'weight_reps' ? <Stepper id={`kg-${pending.id}`} label="Kg" value={v.kg} step={step} decimal onChange={(x) => set({ kg: x })} /> : null}
+          {kind === 'weight_reps' ? <LoadStepper id={`kg-${pending.id}`} pk={pk} v={v} step={step} onChange={set} /> : null}
           {kind === 'time'
             ? <Stepper id={`sec-${pending.id}`} label="Segundos" value={v.sec} step={5} onChange={(x) => set({ sec: x })} />
             : <Stepper id={`reps-${pending.id}`} label="Reps" value={v.reps} step={1} onChange={(x) => set({ reps: x })} />}
@@ -357,7 +418,7 @@ function SingleSetMode({ exerciseId, kind, session, last, onStartRest, onNext, h
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8 }}>
           <Btn icon={Plus} onClick={() => {
             const l = done[done.length - 1];
-            setData((d) => addSet(d, session.id, exerciseId, l ? { kg: l.kg, reps: l.reps, sec: l.sec } : null));
+            setData((d) => addSet(d, session.id, exerciseId, l ? { kg: l.kg, plates: l.plates, reps: l.reps, sec: l.sec } : null));
           }}>Otra serie</Btn>
           {hasNext
             ? <Btn variant="primary" onClick={onNext}>Siguiente ejercicio</Btn>
@@ -373,10 +434,14 @@ function SingleSetMode({ exerciseId, kind, session, last, onStartRest, onNext, h
       {done.length || pending ? (
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
           {done.map((s) => (
-            <button key={s.id} type="button" onClick={() => setEditing(s)} aria-label={`Editar la serie ${s.n}: ${setLabel(kind, s)}`}
+            <button key={s.id} type="button" onClick={() => setEditing(s)}
+              aria-label={`Editar la serie ${s.n}: ${setLabel(kind, s, pk)}${records.has(s.id) ? ' (récord)' : ''}`}
               style={{ minHeight: 36, padding: '0 10px', borderRadius: 10, border: 'none', background: t.surfaceAlt, color: t.text,
                 fontSize: 13, fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-              <Check size={14} color={t.accent} aria-hidden="true" />{s.n} · {setLabel(kind, s)}
+              {records.has(s.id)
+                ? <Trophy size={14} color={t.accent} aria-hidden="true" />
+                : <Check size={14} color={t.accent} aria-hidden="true" />}
+              {s.n} · {setLabel(kind, s, pk)}
             </button>
           ))}
           {pending ? (
@@ -386,19 +451,20 @@ function SingleSetMode({ exerciseId, kind, session, last, onStartRest, onNext, h
           ) : null}
         </div>
       ) : null}
-      <SetEditSheet set={editing} kind={kind} onClose={() => setEditing(null)} />
+      <SetEditSheet set={editing} kind={kind} pk={pk} step={step} onClose={() => setEditing(null)} />
     </div>
   );
 }
 
-function SetEditSheet({ set, kind, onClose }) {
-  const { data, setData, toast } = useApp();
+function SetEditSheet({ set, kind, pk, step, onClose }) {
+  const { setData, toast } = useApp();
   const [v, setV] = useState({});
-  useEffect(() => { if (set) setV({ kg: set.kg, reps: set.reps, sec: set.sec }); }, [set]);
+  useEffect(() => {
+    if (set) setV({ kg: set.kg, plates: pk ? (set.plates ?? (set.kg != null ? round(set.kg / pk, 2) : null)) : null, reps: set.reps, sec: set.sec });
+  }, [set]);
   if (!set) return null;
-  const step = data.settings.weightStepKg || 2;
   const save = () => {
-    const miss = missingFor(kind, v);
+    const miss = missingFor(kind, v, !!pk);
     if (miss) { toast(miss); return; }
     setData((d) => updateSet(d, set.id, v));
     onClose();
@@ -407,7 +473,7 @@ function SetEditSheet({ set, kind, onClose }) {
     <Sheet open={!!set} onClose={onClose} title={`Serie ${set.n}`}
       footer={<Btn full variant="primary" onClick={save}>Guardar</Btn>}>
       <div style={{ display: 'grid', gridTemplateColumns: kind === 'weight_reps' ? 'repeat(2, minmax(0, 1fr))' : 'minmax(0, 1fr)', gap: 10 }}>
-        {kind === 'weight_reps' ? <Stepper id="edit-kg" label="Kg" value={v.kg} step={step} decimal onChange={(x) => setV((o) => ({ ...o, kg: x }))} /> : null}
+        {kind === 'weight_reps' ? <LoadStepper id="edit-kg" pk={pk} v={v} step={step} onChange={(p) => setV((o) => ({ ...o, ...p }))} /> : null}
         {kind === 'time'
           ? <Stepper id="edit-sec" label="Segundos" value={v.sec} step={5} onChange={(x) => setV((o) => ({ ...o, sec: x }))} />
           : <Stepper id="edit-reps" label="Reps" value={v.reps} step={1} onChange={(x) => setV((o) => ({ ...o, reps: x }))} />}
@@ -505,7 +571,7 @@ function FinishSheet({ open, onClose, session, now, onDone, onDiscard }) {
         <Label htmlFor="fin-notes">Notas (opcional)</Label>
         <TextArea id="fin-notes" value={notes} onChange={setNotes} placeholder="Ej.: me costó la última serie de búlgara" rows={2} />
       </div>
-      {!session.routineId ? (
+      {!session.routineId && !session.test ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           <Label>¿Guardar este entreno como rutina?</Label>
           <Segmented label="Guardar como rutina" value={saveRoutine} onChange={setSaveRoutine}

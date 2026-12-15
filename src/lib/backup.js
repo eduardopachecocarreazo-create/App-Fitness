@@ -1,7 +1,7 @@
 // Respaldo (JSON) y exportación a CSV. Mismo mecanismo que Mis Finanzas.
 
 import { todayISO, normalizeData } from './data';
-import { exerciseById, sessionTitle } from './workout';
+import { exerciseById, sessionTitle, isStack, platesOf, plateKg } from './workout';
 
 export function downloadFile(filename, content, mime) {
   const blob = new Blob([content], { type: mime });
@@ -16,7 +16,7 @@ export function downloadFile(filename, content, mime) {
 }
 
 export function exportFullBackup(data) {
-  const backup = { version: 1, exportedAt: new Date().toISOString(), app: 'AppFitness', data };
+  const backup = { version: 2, exportedAt: new Date().toISOString(), app: 'AppFitness', data };
   downloadFile(`fitness-backup-${todayISO()}.json`, JSON.stringify(backup, null, 2), 'application/json');
 }
 
@@ -53,12 +53,13 @@ export function exportSetsCSV(data) {
     .map((x) => {
       const s = sessions.get(x.sessionId);
       const ex = exerciseById(data, x.exerciseId);
-      return [s.date, sessionTitle(data, s), ex ? ex.name : x.exerciseId, ex ? ex.kind : '', x.n, x.kg, x.reps, x.sec, x.rpe, s.startedAt];
+      const plates = isStack(ex) ? platesOf(plateKg(data.settings), x) : null;
+      return [s.date, sessionTitle(data, s), ex ? ex.name : x.exerciseId, ex ? ex.kind : '', x.n, x.kg, plates, x.reps, x.sec, x.rpe, s.startedAt];
     })
-    .sort((a, b) => a[9] - b[9] || a[4] - b[4])
-    .map((r) => r.slice(0, 9));
+    .sort((a, b) => a[10] - b[10] || a[4] - b[4])
+    .map((r) => r.slice(0, 10));
   downloadFile(`fitness-series-${todayISO()}.csv`,
-    toCSV(['fecha', 'entreno', 'ejercicio', 'tipo', 'serie', 'kg', 'reps', 'segundos', 'rpe'], rows), 'text/csv;charset=utf-8;');
+    toCSV(['fecha', 'entreno', 'ejercicio', 'tipo', 'serie', 'kg', 'placas', 'reps', 'segundos', 'rpe'], rows), 'text/csv;charset=utf-8;');
   return rows.length;
 }
 
@@ -70,8 +71,8 @@ export function exportBodyweightCSV(data) {
 
 export function exportMeasurementsCSV(data) {
   const rows = [...data.measurements].sort((a, b) => a.date.localeCompare(b.date))
-    .map((m) => [m.date, m.waist, m.chest, m.arm, m.thigh]);
+    .map((m) => [m.date, m.waist, m.chest, m.arm, m.thigh, m.neck, m.hip]);
   downloadFile(`fitness-medidas-${todayISO()}.csv`,
-    toCSV(['fecha', 'cintura_cm', 'pecho_cm', 'brazo_cm', 'muslo_cm'], rows), 'text/csv;charset=utf-8;');
+    toCSV(['fecha', 'cintura_cm', 'pecho_cm', 'brazo_cm', 'muslo_cm', 'cuello_cm', 'cadera_cm'], rows), 'text/csv;charset=utf-8;');
   return rows.length;
 }

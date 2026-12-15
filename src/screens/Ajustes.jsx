@@ -1,21 +1,43 @@
-// Pestaña "Ajustes": modo de registro, descanso, estilo, ejercicios, rutinas y datos.
-// Plan, sección 4.5.
+// Pestaña "Ajustes": perfil, modo de registro, descanso, máquina, estilo, ejercicios,
+// rutinas y datos. Plan, sección 4.5.
 
 import React, { useRef, useState } from 'react';
-import { ChevronRight, Plus, Download, Upload, RefreshCw, Check } from 'lucide-react';
+import { ChevronRight, Plus, Download, Upload, RefreshCw, Check, Activity } from 'lucide-react';
 import { useTheme, ACCENTS } from '../ui/theme';
 import { useApp, H1, H2, Btn, Card, Row, Muted, Label, Segmented, Chips, ConfirmSheet } from '../ui/kit';
 import { ExercisesSheet, RoutineEditorSheet } from './sheets';
-import { fmtDateLong, fmtSec, todayISO, plural } from '../lib/data';
+import { ProfileSheet, CycleSheet, BodyNumbers, usePlanCreator } from './perfil';
+import { fmtDateLong, fmtSec, fmtNum, todayISO, plural, ageOn } from '../lib/data';
+import { updateStack, plateKg, cycleRoutines, activeSession, strengthTests } from '../lib/workout';
+import { bodyStats, GOALS, SEXES } from '../lib/body';
 import { exportFullBackup, readFullBackupFile, exportSetsCSV, exportBodyweightCSV, exportMeasurementsCSV } from '../lib/backup';
 
 const APP_VERSION = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : 'dev';
 
-export default function Ajustes() {
+// "Hombre · 32 años · 175 cm · Recomposición · 4 entrenos por semana"
+function profileSummary(p) {
+  if (!p) return 'Aún no has completado tu perfil.';
+  const parts = [];
+  if (p.sex) parts.push(SEXES.find((x) => x.value === p.sex).label);
+  const age = ageOn(p.birthDate);
+  if (age != null) parts.push(`${age} años`);
+  if (p.heightCm) parts.push(`${fmtNum(p.heightCm)} cm`);
+  parts.push(GOALS[p.goal] || GOALS.recomp);
+  parts.push(`${p.sessionsPerWeek} entrenos por semana`);
+  return parts.join(' · ');
+}
+
+export default function Ajustes({ onStartTest, onRepeatOnboarding }) {
   const t = useTheme();
   const { data, setData, toast } = useApp();
   const s = data.settings;
   const setSetting = (patch) => setData((d) => ({ ...d, settings: { ...d.settings, ...patch } }));
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [cycleOpen, setCycleOpen] = useState(false);
+  const createPlan = usePlanCreator();
+  const active = activeSession(data);
+  const lastTest = strengthTests(data)[0];
+  const cycle = cycleRoutines(data);
   const [exOpen, setExOpen] = useState(false);
   const [routine, setRoutine] = useState(undefined); // undefined = cerrado, null = nueva
   const [imported, setImported] = useState(null);
@@ -87,6 +109,23 @@ export default function Ajustes() {
     <main style={{ padding: '0 16px', display: 'flex', flexDirection: 'column', gap: 14 }}>
       <H1>Ajustes</H1>
 
+      <Card style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <Row>
+          <H2>Tu perfil</H2>
+          <Btn variant="outline" size="sm" onClick={() => setProfileOpen(true)}>Editar</Btn>
+        </Row>
+        <div style={{ fontSize: 15, lineHeight: 1.45 }}>{profileSummary(data.profile)}</div>
+        {data.profile && data.profile.startDate ? <Muted>Día 0: {fmtDateLong(data.profile.startDate)}</Muted> : null}
+        <BodyNumbers stats={bodyStats(data)} />
+        <div style={{ borderTop: `1px solid ${t.surfaceAlt}`, paddingTop: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <Btn full icon={Activity} onClick={onStartTest} disabled={!!active || !onStartTest}>Hacer la prueba de fuerza</Btn>
+          <Muted style={{ textAlign: 'center' }}>
+            {active ? 'Termina antes el entreno en curso.' : lastTest ? `Última: ${fmtDateLong(lastTest.date)}. Repítela cada 4 a 8 semanas.` : 'Aún no la has hecho: es parte de tu punto de partida.'}
+          </Muted>
+          {onRepeatOnboarding ? <Btn variant="ghost" size="sm" onClick={onRepeatOnboarding} style={{ alignSelf: 'center' }}>Repetir la bienvenida</Btn> : null}
+        </div>
+      </Card>
+
       <Card style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
         <H2>Entreno</H2>
         <div>
@@ -105,9 +144,20 @@ export default function Ajustes() {
             options={[45, 60, 90, 120, 150, 180].map((x) => ({ value: x, label: fmtSec(x) }))} />
         </div>
         <div>
-          <Label>Los botones de kg suben y bajan de</Label>
+          <Label>Con mancuernas, el peso sube y baja de</Label>
           <Chips label="Paso de kg" value={s.weightStepKg} onChange={(v) => setSetting({ weightStepKg: v })}
             options={[1, 2, 2.5, 5].map((x) => ({ value: x, label: `${String(x).replace('.', ',')} kg` }))} />
+        </div>
+        <div>
+          <Label>Máquina: peso de cada placa</Label>
+          <Chips label="Peso de cada placa" value={s.stack.plateLb} onChange={(v) => setData((d) => updateStack(d, { plateLb: v }))}
+            options={[5, 10, 15, 20].map((x) => ({ value: x, label: `${x} lb` }))} />
+          <Muted style={{ marginTop: 6 }}>Cada placa son {fmtNum(plateKg(s), 2)} kg. La placa de arriba (contrapeso) no se cuenta.</Muted>
+        </div>
+        <div>
+          <Label>Máquina: número de placas</Label>
+          <Chips label="Número de placas" value={s.stack.plates} onChange={(v) => setData((d) => updateStack(d, { plates: v }))}
+            options={[8, 10, 12, 14, 16, 20].map((x) => ({ value: x, label: String(x) }))} />
         </div>
       </Card>
 
@@ -140,7 +190,7 @@ export default function Ajustes() {
             })}
           </div>
         </div>
-        <Muted>Los estilos B (blanco y menta) y C (póster de gym) llegan en la fase 3.</Muted>
+        <Muted>Los estilos B (blanco y menta) y C (póster de gym) llegan más adelante.</Muted>
       </Card>
 
       <Card style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
@@ -150,6 +200,14 @@ export default function Ajustes() {
           <span>Ejercicios <span style={{ color: t.muted }}>({data.exercises.filter((e) => !e.archived).length})</span></span>
           <ChevronRight size={18} color={t.muted} aria-hidden="true" />
         </button>
+        <button type="button" onClick={() => setCycleOpen(true)}
+          style={{ minHeight: 48, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, background: 'transparent', border: 'none', borderTop: `1px solid ${t.surfaceAlt}`, color: t.text, fontSize: 15, padding: '8px 0', textAlign: 'left' }}>
+          <span>Turno de rutinas <span style={{ color: t.muted }}>{cycle.length ? `· ${cycle.map((r) => r.name).join(', ')}` : '· sin turno'}</span></span>
+          <ChevronRight size={18} color={t.muted} aria-hidden="true" style={{ flex: 'none' }} />
+        </button>
+        {!data.routines.length ? (
+          <Btn variant="primary" full onClick={createPlan} style={{ margin: '4px 0' }}>Crear plan Torso / Pierna</Btn>
+        ) : null}
         {data.routines.map((r) => (
           <button key={r.id} type="button" onClick={() => setRoutine(r)}
             style={{ minHeight: 48, display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: 'transparent', border: 'none', borderTop: `1px solid ${t.surfaceAlt}`, color: t.text, fontSize: 15, padding: '8px 0', textAlign: 'left' }}>
@@ -191,6 +249,8 @@ export default function Ajustes() {
         ) : null}
       </Card>
 
+      <ProfileSheet open={profileOpen} onClose={() => setProfileOpen(false)} />
+      <CycleSheet open={cycleOpen} onClose={() => setCycleOpen(false)} />
       <ExercisesSheet open={exOpen} onClose={() => setExOpen(false)} />
       <RoutineEditorSheet open={routine !== undefined} routine={routine || null} onClose={() => setRoutine(undefined)} />
       <ConfirmSheet open={!!imported} onClose={() => setImported(null)} danger title="Importar copia"

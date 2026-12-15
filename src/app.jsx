@@ -6,13 +6,17 @@ import { createRoot } from 'react-dom/client';
 import { Dumbbell, LineChart, CalendarDays, Settings, ChevronUp } from 'lucide-react';
 import { ThemeContext, makeTheme } from './ui/theme';
 import { AppContext, Toast, Sheet, Btn, Muted, Row } from './ui/kit';
-import { STORAGE_KEY, DEFAULT_DATA, normalizeData, fmtClock, fmtDuration, plural } from './lib/data';
-import { activeSession, sessionById, sessionTitle, exerciseById, setsOf, describeSets } from './lib/workout';
+import { Trophy } from 'lucide-react';
+import { STORAGE_KEY, DEFAULT_DATA, DEFAULT_PROFILE, normalizeData, fmtClock, fmtDuration, plural, todayISO, uid } from './lib/data';
+import {
+  activeSession, sessionById, sessionTitle, exerciseById, setsOf, describeSets, unitFor, sessionRecords, setLabel, startStrengthTest,
+} from './lib/workout';
 import Hoy from './screens/Hoy';
 import Progreso from './screens/Progreso';
 import Historial from './screens/Historial';
 import Ajustes from './screens/Ajustes';
 import Workout from './screens/Workout';
+import Onboarding from './screens/Onboarding';
 
 const TABS = [
   { id: 'hoy', label: 'Hoy', icon: Dumbbell },
@@ -136,12 +140,28 @@ export function App() {
 
   const openWorkout = (id) => setWorkoutId(id);
   const t = theme;
+  // Prueba de fuerza: la empiezan la bienvenida y Ajustes.
+  const startTest = () => {
+    const id = uid();
+    setData((d) => startStrengthTest(d, id));
+    setWorkoutId(id);
+  };
+  const finishOnboarding = (withTest) => {
+    setData((d) => ({
+      ...d,
+      profile: d.profile || { ...DEFAULT_PROFILE, startDate: todayISO() },
+      settings: { ...d.settings, onboardingCompleted: true },
+    }));
+    setTab('hoy');
+    if (withTest && !active) startTest();
+  };
+  const onboarding = !data.settings.onboardingCompleted && !inWorkout;
 
   return (
     <ThemeContext.Provider value={theme}>
       <AppContext.Provider value={ctx}>
         <div style={{ minHeight: '100vh', background: t.bg, color: t.text, fontFamily: t.fontBody }}>
-          {inWorkout ? (
+          {onboarding ? <Onboarding onDone={finishOnboarding} /> : inWorkout ? (
             <div style={{ maxWidth: 640, margin: '0 auto' }}>
               <Workout sessionId={workoutId} onClose={() => setWorkoutId(null)} onFinished={(id) => setSummaryId(id)} />
             </div>
@@ -151,11 +171,11 @@ export function App() {
               {tab === 'hoy' ? <Hoy openWorkout={openWorkout} now={now} /> : null}
               {tab === 'progreso' ? <Progreso /> : null}
               {tab === 'historial' ? <Historial openWorkout={openWorkout} /> : null}
-              {tab === 'ajustes' ? <Ajustes /> : null}
+              {tab === 'ajustes' ? <Ajustes onStartTest={startTest} onRepeatOnboarding={() => setData((d) => ({ ...d, settings: { ...d.settings, onboardingCompleted: false } }))} /> : null}
             </div>
           )}
 
-          {!inWorkout && active ? (
+          {!inWorkout && !onboarding && active ? (
             <button type="button" onClick={() => openWorkout(active.id)}
               style={{ position: 'fixed', left: 12, right: 12, bottom: 'calc(72px + env(safe-area-inset-bottom))', zIndex: 30,
                 maxWidth: 616, margin: '0 auto', minHeight: 52, padding: '8px 14px', borderRadius: 14, border: `1px solid ${t.accent}`,
@@ -171,7 +191,7 @@ export function App() {
             </button>
           ) : null}
 
-          {!inWorkout ? (
+          {!inWorkout && !onboarding ? (
             <nav aria-label="Secciones"
               style={{ position: 'fixed', left: 0, right: 0, bottom: 0, zIndex: 25, background: t.bg, borderTop: `1px solid ${t.surfaceAlt}`,
                 paddingBottom: 'env(safe-area-inset-bottom)' }}>
@@ -209,16 +229,30 @@ function SummarySheet({ sessionId, onClose }) {
   const s = sessionId ? sessionById(ctx.data, sessionId) : null;
   if (!s || s.endedAt == null) return null;
   const sets = ctx.data.sets.filter((x) => x.sessionId === s.id && x.done).length;
+  const records = sessionRecords(ctx.data, s.id);
   return (
-    <Sheet open onClose={onClose} title="Entreno guardado" footer={<Btn full variant="primary" onClick={onClose}>Cerrar</Btn>}>
+    <Sheet open onClose={onClose} title={s.test ? 'Prueba de fuerza guardada' : 'Entreno guardado'} footer={<Btn full variant="primary" onClick={onClose}>Cerrar</Btn>}>
       <div style={{ fontFamily: t.fontDisplay, fontSize: 32, fontWeight: 600, textShadow: t.glow }}>{fmtDuration(s.endedAt - s.startedAt)}</div>
-      <Muted>{sessionTitle(ctx.data, s)} · {plural(s.exerciseIds.length, 'ejercicio', 'ejercicios')} · {plural(sets, 'serie', 'series')}</Muted>
+      <Muted>{sessionTitle(ctx.data, s)} · {plural(s.exerciseIds.length, 'ejercicio', 'ejercicios')} · {plural(sets, 'serie', 'series')}{records.length ? ` · ${plural(records.length, 'récord', 'récords')}` : ''}</Muted>
+      {records.length ? (
+        <div style={{ background: t.surfaceAlt, borderRadius: 12, padding: '10px 12px', display: 'flex', flexDirection: 'column', gap: 6 }}>
+          {records.map((r) => {
+            const ex = exerciseById(ctx.data, r.exerciseId);
+            return (
+              <Row key={r.id} gap={8} justify="flex-start" style={{ fontSize: 14 }}>
+                <Trophy size={16} color={t.accent} aria-hidden="true" style={{ flex: 'none' }} />
+                <span style={{ flex: 1 }}>Récord en {ex ? ex.name : 'ejercicio'}: {setLabel(ex ? ex.kind : 'reps', r, unitFor(ctx.data, ex))}</span>
+              </Row>
+            );
+          })}
+        </div>
+      ) : null}
       {s.exerciseIds.map((exId) => {
         const ex = exerciseById(ctx.data, exId);
         return (
           <Row key={exId} align="flex-start" style={{ borderTop: `1px solid ${t.surfaceAlt}`, paddingTop: 10 }}>
             <span style={{ fontSize: 15 }}>{ex ? ex.name : 'Ejercicio'}</span>
-            <span style={{ fontSize: 13, color: t.muted, textAlign: 'right' }}>{describeSets(ex ? ex.kind : 'reps', setsOf(ctx.data, s.id, exId).filter((x) => x.done))}</span>
+            <span style={{ fontSize: 13, color: t.muted, textAlign: 'right' }}>{describeSets(ex ? ex.kind : 'reps', setsOf(ctx.data, s.id, exId).filter((x) => x.done), unitFor(ctx.data, ex))}</span>
           </Row>
         );
       })}

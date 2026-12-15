@@ -1,13 +1,14 @@
-// Pestaña "Hoy": peso del día, aviso de copia, empezar o continuar un entreno y medidas.
-// Plan, sección 4.1.
+// Pestaña "Hoy": peso del día, aviso de copia, qué toca hoy, empezar o continuar un
+// entreno y medidas. Plan, sección 4.1.
 
 import React, { useState } from 'react';
-import { Play, Repeat, AlertTriangle, ChevronRight, Plus } from 'lucide-react';
+import { Play, Repeat, AlertTriangle, ChevronRight, Plus, UserRound } from 'lucide-react';
 import { useTheme } from '../ui/theme';
 import { useApp, H1, H2, Btn, Card, Row, Muted } from '../ui/kit';
 import { BodyweightSheet, MeasurementsSheet, RoutineEditorSheet } from './sheets';
+import { ProfileSheet, PlanPreview, usePlanCreator } from './perfil';
 import { fmtDateLong, fmtDateRelative, fmtNum, fmtClock, todayISO, daysBetween, uid, plural } from '../lib/data';
-import { activeSession, finishedSessions, sessionTitle, exerciseById, startSession, MEASURES } from '../lib/workout';
+import { activeSession, finishedSessions, sessionTitle, exerciseById, startSession, todaySuggestion, MEASURES } from '../lib/workout';
 import { exportFullBackup } from '../lib/backup';
 
 export function backupDaysPending(data) {
@@ -23,14 +24,20 @@ export default function Hoy({ openWorkout, now }) {
   const { data, setData, toast } = useApp();
   const [bwOpen, setBwOpen] = useState(false);
   const [msOpen, setMsOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
   const [newRoutine, setNewRoutine] = useState(false);
+  const createPlan = usePlanCreator();
   const today = todayISO();
   const active = activeSession(data);
-  const lastSession = finishedSessions(data)[0];
+  const lastSession = finishedSessions(data).find((s) => !s.test);
   const todayBw = data.bodyweight.find((b) => b.date === today);
   const lastBw = data.bodyweight[data.bodyweight.length - 1];
   const lastMs = data.measurements[data.measurements.length - 1];
   const pendingBackup = backupDaysPending(data);
+  const sug = todaySuggestion(data, today);
+  const p = data.profile;
+  const profileIncomplete = !p || !p.sex || !p.birthDate || !p.heightCm;
+  const suggested = sug.extra || sug.next;
 
   const start = (opts) => {
     const id = uid();
@@ -64,6 +71,17 @@ export default function Hoy({ openWorkout, now }) {
         </Card>
       ) : null}
 
+      {profileIncomplete ? (
+        <Card onClick={() => setProfileOpen(true)} style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+          <UserRound size={20} color={t.accent} aria-hidden="true" style={{ flex: 'none' }} />
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ fontSize: 15, fontWeight: 600 }}>Completa tu perfil</div>
+            <div style={{ fontSize: 13, color: t.muted, marginTop: 2 }}>Sexo, edad y estatura: con eso la app calcula tus calorías y tu % de grasa.</div>
+          </div>
+          <ChevronRight size={18} color={t.muted} aria-hidden="true" />
+        </Card>
+      ) : null}
+
       <Card style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         <Row>
           <H2>Peso de hoy</H2>
@@ -89,15 +107,39 @@ export default function Hoy({ openWorkout, now }) {
         </Card>
       ) : (
         <section style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <H2>Empezar entreno</H2>
-          <Btn variant="primary" size="lg" full icon={Play} onClick={() => start({})}>Entreno libre</Btn>
+          <Row align="baseline">
+            <H2>{suggested ? 'Hoy toca' : 'Empezar entreno'}</H2>
+            <Muted>Esta semana: {sug.done} de {sug.goal}</Muted>
+          </Row>
+          {suggested ? (
+            <Card style={{ display: 'flex', flexDirection: 'column', gap: 12, borderColor: `${t.accent}99` }}>
+              <div>
+                {sug.extra ? <Muted>Ya cumpliste tus {sug.goal} entrenos de la semana. Si te apetece, el extra:</Muted> : null}
+                <div style={{ fontFamily: t.fontDisplay, fontSize: 24, fontWeight: 600, marginTop: 2 }}>{suggested.name}</div>
+                <div style={{ fontSize: 13, color: t.muted, marginTop: 4, lineHeight: 1.4 }}>
+                  {suggested.items.map((it) => exerciseById(data, it.exerciseId)?.name).filter(Boolean).join(' · ')}
+                </div>
+              </div>
+              <Btn variant="primary" size="lg" full icon={Play} onClick={() => start({ routineId: suggested.id })}>Empezar {suggested.name}</Btn>
+              {sug.extra && sug.next ? <Btn full onClick={() => start({ routineId: sug.next.id })}>O sigue el turno: {sug.next.name}</Btn> : null}
+            </Card>
+          ) : null}
+          {!data.settings.cycle.length && !data.routines.length ? (
+            <Card style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <div style={{ fontSize: 15, fontWeight: 600 }}>Crea tu plan Torso / Pierna</div>
+              <Muted style={{ lineHeight: 1.45 }}>Cinco rutinas con tu máquina y mancuernas. La app te dirá cada día cuál toca.</Muted>
+              <PlanPreview />
+              <Btn variant="primary" full onClick={createPlan}>Crear plan</Btn>
+            </Card>
+          ) : null}
+          <Btn variant={suggested ? 'secondary' : 'primary'} size={suggested ? 'md' : 'lg'} full icon={Play} onClick={() => start({})}>Entreno libre</Btn>
           {lastSession ? (
             <Card onClick={() => start({ fromSessionId: lastSession.id })} style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
               <Repeat size={20} color={t.accent} aria-hidden="true" style={{ flex: 'none' }} />
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontSize: 15, fontWeight: 600 }}>Repetir el último</div>
                 <div style={{ fontSize: 13, color: t.muted, marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                  {fmtDateRelative(lastSession.date)} · {lastSession.exerciseIds.map((id) => exerciseById(data, id)?.name).filter(Boolean).join(', ')}
+                  {fmtDateRelative(lastSession.date)} · {sessionTitle(data, lastSession)}
                 </div>
               </div>
               <ChevronRight size={18} color={t.muted} aria-hidden="true" />
@@ -127,7 +169,7 @@ export default function Hoy({ openWorkout, now }) {
         {lastMs ? (
           <>
             <Muted>Última vez: {fmtDateRelative(lastMs.date)}</Muted>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 6 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 6 }}>
               {MEASURES.map(({ key, label }) => (
                 <div key={key} style={{ background: t.surfaceAlt, borderRadius: 10, padding: '8px 6px', textAlign: 'center' }}>
                   <div style={{ fontSize: 11, color: t.muted }}>{label}</div>
@@ -143,6 +185,7 @@ export default function Hoy({ openWorkout, now }) {
 
       <BodyweightSheet open={bwOpen} onClose={() => setBwOpen(false)} />
       <MeasurementsSheet open={msOpen} onClose={() => setMsOpen(false)} />
+      <ProfileSheet open={profileOpen} onClose={() => setProfileOpen(false)} />
       <RoutineEditorSheet open={newRoutine} routine={null} onClose={() => setNewRoutine(false)} />
     </main>
   );

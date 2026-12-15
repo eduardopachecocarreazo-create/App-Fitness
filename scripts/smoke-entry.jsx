@@ -12,7 +12,11 @@ import Historial from '../src/screens/Historial';
 import Ajustes from '../src/screens/Ajustes';
 import Progreso from '../src/screens/Progreso';
 import Workout from '../src/screens/Workout';
-import { ExercisePickerSheet, RoutineEditorSheet, BodyweightSheet, MeasurementsSheet, ExercisesSheet } from '../src/screens/sheets';
+import { ExercisePickerSheet, RoutineEditorSheet, BodyweightSheet, MeasurementsSheet, ExercisesSheet, ExerciseEditorSheet } from '../src/screens/sheets';
+import Onboarding from '../src/screens/Onboarding';
+import { ProfileSheet, CycleSheet } from '../src/screens/perfil';
+import * as B from '../src/lib/body';
+import { ageOn, weekStart, addDays } from '../src/lib/data';
 
 let failures = 0;
 const ok = (cond, msg) => { if (cond) console.log('  ok  ', msg); else { failures++; console.log('  FALLO', msg); } };
@@ -23,8 +27,33 @@ ok(fmtSec(75) === '1:15' && fmtClock(3723000) === '1:02:03', 'formatos de tiempo
 
 console.log('Datos por defecto');
 let d = normalizeData({});
-ok(d.exercises.length === 23, '23 ejercicios precargados');
-ok(normalizeData({ exercises: d.exercises.slice(0, 5) }).exercises.length === 23, 'añade los precargados que falten');
+ok(d.exercises.length === 40, '40 ejercicios precargados (23 + 12 de máquina + 5 de mancuernas)');
+ok(normalizeData({ exercises: d.exercises.slice(0, 5) }).exercises.length === 40, 'añade los precargados que falten');
+ok(d.profile === null && d.settings.stack.plates === 10 && d.settings.stack.plateLb === 10, 'sin perfil y columna de 10 placas de 10 lb');
+
+console.log('Migración desde la versión 1');
+const v1 = {
+  version: 1,
+  exercises: [
+    { id: 'ex_flexiones', name: 'Flexiones', kind: 'reps', group: 'Empuje', custom: false, archived: false },
+    { id: 'ex_remo_mancuerna', name: 'Remo con mancuerna', kind: 'weight_reps', group: 'Tirón', custom: false, archived: false },
+    { id: 'ex_mio', name: 'Fondos entre sillas', kind: 'reps', group: 'Empuje', custom: true, archived: false },
+    { id: 'ex_mio2', name: 'Saltos al cajón', kind: 'reps', group: 'Piernas', custom: true, archived: false },
+  ],
+  sessions: [], sets: [], bodyweight: [{ date: '2026-12-01', kg: 80 }],
+  measurements: [{ date: '2026-12-01', waist: 90, chest: 100, arm: 35, thigh: 58 }],
+  settings: { style: 'A', accent: 'steel', logMode: 'single', restSec: 120, weightStepKg: 2.5, lastBackupDate: '2026-12-10', onboardingCompleted: false },
+};
+const m1 = normalizeData(v1);
+const exG = (id) => m1.exercises.find((e) => e.id === id).group;
+ok(exG('ex_flexiones') === 'Pecho' && exG('ex_remo_mancuerna') === 'Espalda', 'precargados: grupo nuevo por id');
+ok(exG('ex_mio') === 'Pecho' && exG('ex_mio2') === 'Cuádriceps', 'creados por ti: Empuje → Pecho, Piernas → Cuádriceps');
+ok(m1.exercises.length === 42, 'conserva los tuyos y añade los nuevos precargados');
+ok(m1.measurements[0].neck === null && m1.measurements[0].hip === null && m1.measurements[0].waist === 90, 'medidas antiguas: cuello y cadera vacíos');
+ok(m1.settings.accent === 'steel' && m1.settings.restSec === 120 && m1.settings.weightStepKg === 2.5 && m1.settings.cycle.length === 0, 'conserva tus ajustes');
+ok(m1.exercises.find((e) => e.id === 'ex_remo_mancuerna').repMax === 12 && m1.exercises.find((e) => e.id === 'ex_mio').load === 'kg', 'rangos y carga por defecto');
+ok(JSON.stringify(normalizeData(m1)) === JSON.stringify(m1), 'migrar dos veces no cambia nada');
+ok(m1.exercises.find((e) => e.id === 'ex_jalon_pecho').load === 'stack', 'jalón al pecho va con placas');
 
 console.log('Entreno libre');
 const s1 = 'ses1';
@@ -89,6 +118,132 @@ ok(makeTheme({ mode: 'light' }).bg === '#F7F5EF' && makeTheme({ mode: 'light' })
 ok(resolveMode('system', 'light') === 'light' && resolveMode('system', 'dark') === 'dark', '"Sistema" sigue al iPhone');
 ok(makeTheme({ mode: 'light', accent: 'rose' }).accent === '#A84466', 'acento en su tono para fondo claro');
 
+// Entreno terminado con fecha y hora fijas: [ejercicio, [[carga, reps], ...]]. La carga
+// son placas si el ejercicio va con placas, kg si no; en 'time' son los segundos.
+let clock = Date.now() - 90 * 86400000;
+function doSession(data, id, entries, extra = {}) {
+  let x = W.startSession(data, { id, routineId: extra.routineId || null });
+  clock += 86400000;
+  x = W.updateSession(x, id, { startedAt: clock, date: extra.date || '2026-12-01', ...(extra.test ? { test: true } : {}) });
+  entries.forEach(([exId, sets]) => {
+    const ex = W.exerciseById(x, exId);
+    if (!W.sessionById(x, id).exerciseIds.includes(exId)) x = W.addExerciseToSession(x, id, exId, sets.length);
+    W.setsOf(x, id, exId).forEach((s, i) => {
+      const [load, reps] = sets[i] || sets[sets.length - 1];
+      const patch = ex.kind === 'time' ? { sec: load } : ex.kind === 'reps' ? { reps: load } : W.isStack(ex)
+        ? { plates: load, kg: W.kgFromPlates(x.settings, load), reps } : { kg: load, reps };
+      x = W.updateSet(x, s.id, { ...patch, done: true });
+    });
+  });
+  return W.finishSession(x, id, {});
+}
+
+console.log('Máquina (placas)');
+let m = normalizeData({});
+ok(Math.abs(W.plateKg(m.settings) - 4.5359) < 0.001, 'una placa de 10 lb = 4,54 kg');
+m = doSession(m, 'j1', [['ex_jalon_pecho', [[3, 10], [3, 10], [3, 9]]]]);
+const j1 = W.setsOf(m, 'j1', 'ex_jalon_pecho');
+ok(j1[0].plates === 3 && j1[0].kg === 13.61, '3 placas se guardan con sus kg (13,61)');
+ok(W.describeSets('weight_reps', j1, W.unitFor(m, 'ex_jalon_pecho')) === '10, 10, 9 reps con 3 placas', 'resumen en placas');
+ok(W.missingFor('weight_reps', { plates: null, kg: null, reps: 10 }, true) === 'Indica las placas', 'con placas pide placas');
+const m15 = W.updateStack(m, { plateLb: 15 });
+ok(W.setsOf(m15, 'j1', 'ex_jalon_pecho')[0].kg === 20.41, 'cambiar el peso de la placa recalcula los kg');
+
+console.log('Progresión doble');
+let pg = W.progressionFor(m, 'ex_jalon_pecho', null);
+ok(pg.mode === 'reps' && pg.load === 3 && pg.repsFor(3) === 10 && pg.repsFor(1) === 11, 'sin llegar al máximo: mismo peso y +1 rep');
+m = doSession(m, 'j2', [['ex_jalon_pecho', [[3, 12], [3, 12], [3, 12]]]]);
+pg = W.progressionFor(m, 'ex_jalon_pecho', null);
+ok(pg.mode === 'up' && pg.load === 4 && pg.repsFor(1) === 8, '12 en todas: sube una placa y vuelve a 8');
+const s3ses = 'j3';
+m = W.startSession(m, { id: s3ses });
+m = W.addExerciseToSession(m, s3ses, 'ex_jalon_pecho', 3);
+const ph3 = W.placeholderFor(m, W.sessionById(m, s3ses), W.setsOf(m, s3ses, 'ex_jalon_pecho')[0]);
+ok(ph3.plates === 4 && ph3.reps === 8 && ph3.kg === 18.14, 'la sugerencia rellena las series (4 placas × 8)');
+m = W.deleteSession(m, s3ses);
+let top = doSession(normalizeData({}), 't1', [['ex_jalon_pecho', [[10, 12], [10, 12]]]]);
+ok(W.progressionFor(top, 'ex_jalon_pecho', null).mode === 'ceiling', 'con las 10 placas: techo de la máquina');
+let dn = doSession(normalizeData({}), 'd1', [['ex_remo_mancuerna', [[20, 6], [20, 5]]]]);
+dn = doSession(dn, 'd2', [['ex_remo_mancuerna', [[20, 7], [20, 6]]]]);
+pg = W.progressionFor(dn, 'ex_remo_mancuerna', null);
+ok(pg.mode === 'down' && pg.load === 18, 'dos veces por debajo de 8: baja un paso (2 kg)');
+let up = doSession(normalizeData({}), 'u1', [['ex_remo_mancuerna', [[20, 12], [20, 12]]]]);
+ok(W.progressionFor(up, 'ex_remo_mancuerna', null).load === 22, 'mancuernas: sube 2 kg');
+up = W.saveExercise(up, { id: 'ex_remo_mancuerna', stepKg: 2.5 });
+ok(W.progressionFor(up, 'ex_remo_mancuerna', null).load === 22.5, 'subida propia del ejercicio (2,5 kg)');
+let bw = doSession(normalizeData({}), 'b1', [['ex_flexiones', [[22], [18]]]]);
+pg = W.progressionFor(bw, 'ex_flexiones', null);
+ok(pg.mode === 'variant' && pg.repsFor(2) === 19, 'propio peso: +1 rep y, pasadas 20, variante más difícil');
+
+console.log('Récords');
+let rc = doSession(normalizeData({}), 'r1', [['ex_remo_mancuerna', [[20, 10]]]]);
+ok(W.recordIds(rc).size === 0, 'la primera vez no es récord');
+rc = doSession(rc, 'r2', [['ex_remo_mancuerna', [[20, 11], [20, 12]]]]);
+const r2 = W.setsOf(rc, 'r2', 'ex_remo_mancuerna');
+ok(W.recordIds(rc).has(r2[1].id) && !W.recordIds(rc).has(r2[0].id), 'récord: la mejor serie del día, si supera lo anterior');
+ok(W.sessionRecords(rc, 'r2').length === 1, 'un récord en el resumen');
+rc = W.updateSet(rc, r2[1].id, { reps: 9 });
+rc = W.updateSet(rc, r2[0].id, { reps: 9 });
+ok(W.recordIds(rc).size === 0, 'al corregir una serie, los récords se recalculan');
+
+console.log('Plan Torso / Pierna y turno');
+let plan = W.createDefaultPlan(normalizeData({}));
+ok(plan.routines.length === 5 && plan.settings.cycle.length === 4 && plan.settings.extraRoutineId === plan.routines[4].id, '5 rutinas: 4 en el turno y 1 extra');
+ok(plan.routines.every((r) => r.items.length >= 5), 'cada rutina tiene sus ejercicios');
+const vol = {};
+plan.routines.slice(0, 4).forEach((r) => r.items.forEach((it) => {
+  const g = W.exerciseById(plan, it.exerciseId).group;
+  vol[g] = (vol[g] || 0) + it.sets;
+}));
+ok(['Pecho', 'Espalda', 'Cuádriceps', 'Femoral y glúteo'].every((g) => vol[g] >= 10), `grupos grandes con 10+ series por semana (${JSON.stringify(vol)})`);
+ok(W.nextInCycle(plan).name === 'Torso A', 'empieza por Torso A');
+const today = todayISO();
+plan = doSession(plan, 'c1', [], { routineId: plan.settings.cycle[0], date: today });
+ok(W.nextInCycle(plan).name === 'Pierna A', 'después de Torso A toca Pierna A');
+plan = doSession(plan, 'c2', [], { routineId: plan.settings.cycle[3], date: today });
+ok(W.nextInCycle(plan).name === 'Torso A', 'después de Pierna B vuelve a Torso A');
+ok(W.todaySuggestion(plan, today).done === 2 && !W.todaySuggestion(plan, today).extra, '2 de 4 esta semana: sin extra');
+plan = doSession(plan, 'c3', [], { routineId: plan.settings.cycle[1], date: today });
+plan = doSession(plan, 'c4', [], { routineId: plan.settings.cycle[2], date: today });
+ok(W.todaySuggestion(plan, today).extra && W.todaySuggestion(plan, today).extra.id === plan.settings.extraRoutineId, 'semana cumplida: sugiere la extra');
+ok(W.weekSessions(plan, addDays(weekStart(today), 7)).length === 0, 'la semana siguiente empieza en 0');
+const pl2 = W.deleteRoutine(plan, plan.settings.cycle[0]);
+ok(pl2.settings.cycle.length === 3, 'borrar una rutina la quita del turno');
+ok(W.createDefaultPlan(plan).routines.some((r) => r.name === 'Torso A (2)'), 'crear el plan otra vez no repite nombres');
+
+console.log('Prueba de fuerza');
+let ft = W.startStrengthTest(normalizeData({}), 'ft1');
+ok(W.sessionById(ft, 'ft1').test && W.sessionById(ft, 'ft1').exerciseIds.length === 3 && W.setsOf(ft, 'ft1').length === 3, '3 ejercicios, una serie cada uno');
+ok(W.sessionTitle(ft, W.sessionById(ft, 'ft1')) === 'Prueba de fuerza', 'se llama "Prueba de fuerza"');
+ft = W.deleteSession(ft, 'ft1');
+ft = doSession(ft, 'ft2', [['ex_flexiones', [[30]]]], { test: true });
+ft = doSession(ft, 'n1', [['ex_flexiones', [[12], [10]]]]);
+ok(W.lastPerformance(ft, 'ex_flexiones', null).session.id === 'n1', 'los entrenos normales no se comparan con la prueba');
+ok(W.lastPerformance(ft, 'ex_flexiones', { id: 'x', startedAt: Infinity, test: true }).session.id === 'ft2', 'la prueba se compara con la prueba anterior');
+ok(W.strengthTests(ft).length === 1 && W.weekSessions(ft, '2026-12-01').every((s) => !s.test), 'la prueba no cuenta como entreno de la semana');
+
+console.log('Cuerpo y objetivos');
+ok(ageOn('1990-06-15', '2026-12-15') === 36 && ageOn('1990-12-16', '2026-12-15') === 35, 'edad cumplida');
+const bf = B.bodyFatPct('m', 175, { waist: 85, neck: 38 });
+ok(Math.abs(bf - 16.9) < 0.3, `% de grasa hombre ≈ 16,9 (${bf})`);
+ok(B.bodyFatPct('f', 165, { waist: 75, neck: 32 }) === null && B.bodyFatPct('f', 165, { waist: 75, neck: 32, hip: 98 }) > 15, 'mujer: necesita cadera');
+ok(B.activityFactor({ sessionsPerWeek: 4, daily: 'sit' }) === 1.55 && B.activityFactor({ sessionsPerWeek: 5, daily: 'stand' }) === 1.725, 'factor de actividad');
+const prof = { sex: 'm', birthDate: '1994-01-01', heightCm: 175, goal: 'recomp', daily: 'sit', sessionsPerWeek: 4, kcalAdjust: -10, proteinPerKg: 2 };
+const ft2 = B.foodTargets(prof, 80, 32);
+ok(ft2.maintenance === 2700 && ft2.kcal === 2430 && ft2.protein === 160, `calorías y proteína (${ft2.maintenance} → ${ft2.kcal} kcal, ${ft2.protein} g)`);
+ok(ft2.fat >= 64 && ft2.carbs > 0 && Math.abs(ft2.protein * 4 + ft2.fat * 9 + ft2.carbs * 4 - ft2.kcal) < 10, 'los macros suman las calorías');
+let bd = { ...normalizeData({}), profile: prof };
+bd = W.setBodyweight(bd, '2026-12-08', 80.4);
+bd = W.setBodyweight(bd, '2026-12-10', 79.6);
+bd = W.setBodyweight(bd, '2026-12-01', 82);
+bd = W.setMeasurement(bd, { date: '2026-12-01', waist: 88, neck: 38 });
+bd = W.setMeasurement(bd, { date: '2026-12-10', waist: 86, chest: 100 });
+const st = B.bodyStats(bd, '2026-12-15');
+ok(st.weight.kg === 80 && st.weight.n === 2, 'peso medio de los últimos 7 días con datos');
+ok(st.measures.waist === 86 && st.measures.neck === 38, 'última medida de cada tipo');
+ok(st.whtr === 0.49 && st.bf != null && st.fatKg != null && st.leanKg != null && st.kcal != null, 'cintura/estatura, % de grasa, grasa y magro');
+ok(B.bodyStats(normalizeData({})).missing.length === 4, 'sin perfil: dice qué falta');
+
 console.log('Pantallas');
 const renderWith = (data, el, label) => {
   try {
@@ -128,6 +283,28 @@ const light = { ...d, settings: { ...d.settings, mode: 'light' } };
 renderWith(light, <Hoy openWorkout={noop} now={Date.now()} />, 'Hoy en modo claro');
 renderWith(light, <Ajustes />, 'Ajustes en modo claro');
 renderWith({ ...light, settings: { ...light.settings, logMode: 'single' } }, <Workout sessionId={s3} onClose={noop} onFinished={noop} />, 'Entreno en modo claro');
+
+// v1.1
+renderWith(normalizeData({}), <Onboarding onDone={noop} />, 'Bienvenida');
+renderWith(bd, <Onboarding onDone={noop} />, 'Bienvenida con perfil');
+renderWith(bd, <ProfileSheet open onClose={noop} />, 'Perfil');
+renderWith(plan, <CycleSheet open onClose={noop} />, 'Turno de rutinas');
+renderWith(normalizeData({}), <CycleSheet open onClose={noop} />, 'Turno sin rutinas (ofrece el plan)');
+renderWith(plan, <Hoy openWorkout={noop} now={Date.now()} />, 'Hoy con turno (sugiere la extra)');
+renderWith(W.createDefaultPlan(normalizeData({})), <Hoy openWorkout={noop} now={Date.now()} />, 'Hoy con turno');
+renderWith({ ...bd, settings: { ...bd.settings, onboardingCompleted: true } }, <Ajustes onStartTest={noop} onRepeatOnboarding={noop} />, 'Ajustes con perfil');
+renderWith(m, <ExerciseEditorSheet open exercise={W.exerciseById(m, 'ex_jalon_pecho')} onClose={noop} />, 'Editar ejercicio de máquina');
+let mw = W.startSession(m, { id: 'mw' });
+mw = W.addExerciseToSession(mw, 'mw', 'ex_jalon_pecho', 3);
+const mwHtml = renderToString(
+  <ThemeContext.Provider value={makeTheme(mw.settings)}>
+    <AppContext.Provider value={{ data: mw, setData: () => {}, toast: () => {} }}><Workout sessionId="mw" onClose={noop} onFinished={noop} /></AppContext.Provider>
+  </ThemeContext.Provider>,
+);
+ok(mwHtml.includes('Placas') && mwHtml.includes('Hoy prueba 4 placas'), 'entreno con máquina: columna de placas y "hoy prueba"');
+renderWith({ ...mw, settings: { ...mw.settings, logMode: 'single' } }, <Workout sessionId="mw" onClose={noop} onFinished={noop} />, 'Máquina · una serie cada vez');
+renderWith(W.startStrengthTest(normalizeData({}), 'pt'), <Workout sessionId="pt" onClose={noop} onFinished={noop} />, 'Prueba de fuerza');
+renderWith(rc, <Historial openWorkout={noop} />, 'Historial con récords');
 
 console.log(failures ? `\n${failures} FALLO(S)` : '\nTodo correcto');
 if (failures) process.exitCode = 1;

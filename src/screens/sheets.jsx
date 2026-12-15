@@ -6,17 +6,18 @@ import { useTheme } from '../ui/theme';
 import {
   useApp, Sheet, Btn, IconBtn, TextInput, NumInput, DateInput, Segmented, Chips, Label, Muted, Row, ConfirmSheet,
 } from '../ui/kit';
-import { GROUPS, KINDS, todayISO, uid } from '../lib/data';
+import { GROUPS, KINDS, todayISO, uid, fmtNum } from '../lib/data';
 import {
-  saveExercise, exerciseHasHistory, saveRoutine, deleteRoutine, exerciseById,
+  saveExercise, exerciseHasHistory, saveRoutine, deleteRoutine, exerciseById, isStack,
   setBodyweight, deleteBodyweight, setMeasurement, deleteMeasurement, MEASURES,
 } from '../lib/workout';
 
 const KIND_OPTIONS = [
   { value: 'reps', label: 'Reps' },
-  { value: 'weight_reps', label: 'Kg + reps' },
+  { value: 'weight_reps', label: 'Peso + reps' },
   { value: 'time', label: 'Tiempo' },
 ];
+const kindLabel = (e) => (isStack(e) ? 'Placas + reps' : e.kind === 'weight_reps' ? 'Kg + reps' : KIND_OPTIONS.find((k) => k.value === e.kind)?.label);
 
 // ---------- crear / editar ejercicio ----------
 export function ExerciseEditorSheet({ open, exercise, onClose, onSaved, z = 60 }) {
@@ -25,12 +26,20 @@ export function ExerciseEditorSheet({ open, exercise, onClose, onSaved, z = 60 }
   const [kind, setKind] = useState('reps');
   const [group, setGroup] = useState(GROUPS[0]);
   const [archived, setArchived] = useState(false);
+  const [load, setLoad] = useState('kg');
+  const [repMin, setRepMin] = useState(8);
+  const [repMax, setRepMax] = useState(12);
+  const [stepKg, setStepKg] = useState(null);
   useEffect(() => {
     if (!open) return;
     setName(exercise ? exercise.name : '');
     setKind(exercise ? exercise.kind : 'reps');
     setGroup(exercise ? exercise.group : GROUPS[0]);
     setArchived(exercise ? !!exercise.archived : false);
+    setLoad(exercise && exercise.load === 'stack' ? 'stack' : 'kg');
+    setRepMin(exercise ? exercise.repMin ?? 8 : 8);
+    setRepMax(exercise ? exercise.repMax ?? 12 : 12);
+    setStepKg(exercise ? exercise.stepKg ?? null : null);
   }, [open, exercise]);
   const locked = exercise && exerciseHasHistory(data, exercise.id);
   const save = () => {
@@ -38,8 +47,9 @@ export function ExerciseEditorSheet({ open, exercise, onClose, onSaved, z = 60 }
     if (!clean) { toast('Escribe un nombre'); return; }
     const dup = data.exercises.find((e) => e.name.toLowerCase() === clean.toLowerCase() && (!exercise || e.id !== exercise.id));
     if (dup) { toast('Ya existe un ejercicio con ese nombre'); return; }
+    if (kind === 'weight_reps' && (!repMin || !repMax || repMin > repMax || repMax > 50)) { toast('Revisa el rango de repeticiones, por ejemplo 8 a 12'); return; }
     const id = exercise ? exercise.id : 'ex_' + uid();
-    setData((d) => saveExercise(d, { ...(exercise || {}), id, name: clean, kind, group, archived }));
+    setData((d) => saveExercise(d, { ...(exercise || {}), id, name: clean, kind, group, archived, load, repMin, repMax, stepKg }));
     onClose();
     if (onSaved) onSaved(id);
   };
@@ -56,6 +66,31 @@ export function ExerciseEditorSheet({ open, exercise, onClose, onSaved, z = 60 }
           ? <Muted>{KINDS[kind]}. No se puede cambiar porque ya tiene series registradas.</Muted>
           : <Segmented label="Cómo se mide" options={KIND_OPTIONS} value={kind} onChange={setKind} />}
       </div>
+      {kind === 'weight_reps' ? (
+        <>
+          <div>
+            <Label>Con qué se hace</Label>
+            <Segmented label="Con qué se hace" value={load} onChange={setLoad}
+              options={[{ value: 'kg', label: 'Peso libre (kg)' }, { value: 'stack', label: 'Máquina (placas)' }]} />
+          </div>
+          <div>
+            <Label>Rango de repeticiones</Label>
+            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto minmax(0, 1fr)', gap: 8, alignItems: 'center' }}>
+              <NumInput decimal={false} value={repMin} ariaLabel="Repeticiones mínimas" onChange={setRepMin} />
+              <span>a</span>
+              <NumInput decimal={false} value={repMax} ariaLabel="Repeticiones máximas" onChange={setRepMax} />
+            </div>
+            <Muted style={{ marginTop: 6, lineHeight: 1.45 }}>Cuando hagas el máximo en todas las series, la app te dirá que subas de peso.</Muted>
+          </div>
+          {load === 'kg' ? (
+            <div>
+              <Label>Cuánto subir de peso</Label>
+              <Chips label="Cuánto subir de peso" value={stepKg} onChange={setStepKg}
+                options={[{ value: null, label: `Como en Ajustes (${fmtNum(data.settings.weightStepKg)} kg)` }, ...[1, 2, 2.5, 5].map((x) => ({ value: x, label: `${fmtNum(x)} kg` }))]} />
+            </div>
+          ) : <Muted>En la máquina se sube de placa en placa.</Muted>}
+        </>
+      ) : null}
       <div>
         <Label>Grupo</Label>
         <Chips label="Grupo" options={GROUPS.map((g) => ({ value: g, label: g }))} value={group} onChange={setGroup} />
@@ -104,7 +139,7 @@ export function ExercisePickerSheet({ open, onClose, onPick, exclude = [], title
                   padding: '10px 4px', background: 'transparent', border: 'none', borderTop: `1px solid ${t.surfaceAlt}`,
                   color: t.text, fontSize: 15, textAlign: 'left' }}>
                 <span>{e.name}</span>
-                <span style={{ fontSize: 12, color: t.muted, flex: 'none' }}>{KIND_OPTIONS.find((k) => k.value === e.kind)?.label}</span>
+                <span style={{ fontSize: 12, color: t.muted, flex: 'none' }}>{kindLabel(e)}</span>
               </button>
             ))}
           </div>
@@ -194,6 +229,8 @@ export function RoutineEditorSheet({ open, routine, onClose }) {
         {items.map((it, i) => {
           const ex = exerciseById(data, it.exerciseId);
           const kind = ex ? ex.kind : 'reps';
+          // Con peso, el peso de cada día lo sugiere la progresión; en kg se puede fijar uno de partida.
+          const showKg = kind === 'weight_reps' && !isStack(ex);
           return (
             <div key={it.key} style={{ background: t.surfaceAlt, borderRadius: 14, padding: 12, display: 'flex', flexDirection: 'column', gap: 10 }}>
               <Row gap={4}>
@@ -202,9 +239,9 @@ export function RoutineEditorSheet({ open, routine, onClose }) {
                 <IconBtn icon={ArrowDown} label="Bajar" onClick={() => move(i, 1)} disabled={i === items.length - 1} />
                 <IconBtn icon={Trash2} label="Quitar de la rutina" color={t.danger} onClick={() => setItems((xs) => xs.filter((_, j) => j !== i))} />
               </Row>
-              <div style={{ display: 'grid', gridTemplateColumns: `repeat(${kind === 'weight_reps' ? 3 : 2}, minmax(0, 1fr))`, gap: 8 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: `repeat(${showKg ? 3 : 2}, minmax(0, 1fr))`, gap: 8 }}>
                 <div><Label>Series</Label><NumInput decimal={false} value={it.sets} ariaLabel="Series" onChange={(v) => patch(i, { sets: v == null ? 1 : Math.max(1, Math.min(20, v)) })} /></div>
-                {kind === 'weight_reps' ? <div><Label>Kg objetivo</Label><NumInput value={it.targetKg} ariaLabel="Kg objetivo" placeholder="—" onChange={(v) => patch(i, { targetKg: v })} /></div> : null}
+                {showKg ? <div><Label>Kg objetivo</Label><NumInput value={it.targetKg} ariaLabel="Kg objetivo" placeholder="—" onChange={(v) => patch(i, { targetKg: v })} /></div> : null}
                 {kind === 'time'
                   ? <div><Label>Segundos</Label><NumInput decimal={false} value={it.targetSec} ariaLabel="Segundos objetivo" placeholder="—" onChange={(v) => patch(i, { targetSec: v })} /></div>
                   : <div><Label>Reps objetivo</Label><NumInput decimal={false} value={it.targetReps} ariaLabel="Repeticiones objetivo" placeholder="—" onChange={(v) => patch(i, { targetReps: v })} /></div>}
@@ -265,12 +302,13 @@ export function BodyweightSheet({ open, onClose, initialDate }) {
 
 // ---------- medidas ----------
 export function MeasurementsSheet({ open, onClose, initialDate }) {
+  const t = useTheme();
   const { data, setData, toast } = useApp();
   const [date, setDate] = useState(todayISO());
   const [vals, setVals] = useState({});
   const load = (d) => {
     const e = data.measurements.find((m) => m.date === d);
-    setVals(e ? { waist: e.waist, chest: e.chest, arm: e.arm, thigh: e.thigh } : {});
+    setVals(e ? Object.fromEntries(MEASURES.map(({ key }) => [key, e[key] ?? null])) : {});
   };
   useEffect(() => {
     if (!open) return;
@@ -299,16 +337,19 @@ export function MeasurementsSheet({ open, onClose, initialDate }) {
         <Label htmlFor="ms-date">Fecha</Label>
         <DateInput id="ms-date" value={date} max={todayISO()} onChange={(d) => { setDate(d); load(d); }} />
       </div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 10 }}>
-        {MEASURES.map(({ key, label }) => (
-          <div key={key}>
-            <Label htmlFor={`ms-${key}`}>{label} (cm)</Label>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        {MEASURES.map(({ key, label, help }) => (
+          <div key={key} style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 96px', gap: 10, alignItems: 'center' }}>
+            <label htmlFor={`ms-${key}`} style={{ minWidth: 0 }}>
+              <div style={{ fontSize: 15, fontWeight: 600 }}>{label} <span style={{ fontWeight: 400, color: t.muted }}>(cm)</span></div>
+              <div style={{ fontSize: 12, color: t.muted, lineHeight: 1.35 }}>{help}</div>
+            </label>
             <NumInput id={`ms-${key}`} value={vals[key] ?? null} placeholder={last ? last[key] : null}
               onChange={(v) => setVals((x) => ({ ...x, [key]: v }))} />
           </div>
         ))}
       </div>
-      <Muted>Mide siempre en el mismo punto y a la misma hora. Basta con cada 2 a 4 semanas.</Muted>
+      <Muted style={{ lineHeight: 1.45 }}>Mide siempre en el mismo punto, en ayunas y relajado. Basta con cada 2 a 4 semanas. Ese día, hazte también las fotos.</Muted>
     </Sheet>
   );
 }

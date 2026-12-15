@@ -1,7 +1,7 @@
 // Lógica de entrenos, rutinas, ejercicios y medidas. Todas las funciones son puras:
 // reciben `data` y devuelven un `data` nuevo, para usarlas con setData(d => fn(d, ...)).
 
-import { uid, todayISO, fmtNum, fmtSec } from './data';
+import { uid, todayISO, fmtNum, fmtSec, round, weekStart, addDays, LB_KG } from './data';
 
 // ---------- lecturas ----------
 export const exerciseById = (data, id) => data.exercises.find((e) => e.id === id);
@@ -23,27 +23,56 @@ export const sessionTitle = (data, session) => {
   return r ? r.name : session.routineName || 'Entreno libre';
 };
 
-// Última vez que hiciste este ejercicio, en una sesión terminada ANTERIOR a `session`.
-export function lastPerformance(data, exerciseId, session) {
+// ---------- carga: kg (mancuernas) o placas (máquina) ----------
+// En la máquina se anota el número de placas; los kg se calculan (placas × peso de la
+// placa) para que gráficos, récords y volumen funcionen igual que con mancuernas.
+export const isStack = (ex) => !!ex && ex.kind === 'weight_reps' && ex.load === 'stack';
+export const plateKg = (settings) => ((settings && settings.stack && settings.stack.plateLb) || 10) * LB_KG;
+export const kgFromPlates = (settings, plates) => (plates == null ? null : round(plates * plateKg(settings), 2));
+// Placas de una serie: las guardadas o, si no hay, las que salen de sus kg.
+export const platesOf = (pk, s) => (s.plates != null ? s.plates : s.kg != null ? round(s.kg / pk, 2) : null);
+// Peso de una placa en kg si el ejercicio va con placas; null si va en kg.
+export function unitFor(data, exOrId) {
+  const ex = typeof exOrId === 'string' ? exerciseById(data, exOrId) : exOrId;
+  return isStack(ex) ? plateKg(data.settings) : null;
+}
+export const platesText = (n) => (n == null ? '' : `${fmtNum(n, 2)} ${n === 1 ? 'placa' : 'placas'}`);
+export const loadValue = (s, pk) => (pk ? platesOf(pk, s) : s.kg);
+export const loadText = (v, pk) => (pk ? platesText(v) : `${fmtNum(v)} kg`);
+
+// ---------- rendimientos anteriores ----------
+// Las veces anteriores que hiciste un ejercicio (de la más reciente a la más antigua),
+// en sesiones terminadas ANTES de `session`. La prueba de fuerza solo se compara con
+// otras pruebas de fuerza, y los entrenos normales con entrenos normales.
+export function performances(data, exerciseId, session, limit = 2) {
   const before = session ? session.startedAt : Infinity;
-  const candidates = finishedSessions(data).filter((s) => s.startedAt < before && (!session || s.id !== session.id));
-  for (const s of candidates) {
+  const test = !!(session && session.test);
+  const out = [];
+  for (const s of finishedSessions(data)) {
+    if (s.startedAt >= before || (session && s.id === session.id) || !!s.test !== test) continue;
     const sets = data.sets.filter((x) => x.sessionId === s.id && x.exerciseId === exerciseId && x.done).sort((a, b) => a.n - b.n);
-    if (sets.length) return { session: s, sets };
+    if (sets.length) {
+      out.push({ session: s, sets });
+      if (out.length >= limit) break;
+    }
   }
-  return null;
+  return out;
 }
 
+// Última vez que hiciste este ejercicio, en una sesión terminada ANTERIOR a `session`.
+export const lastPerformance = (data, exerciseId, session) => performances(data, exerciseId, session, 1)[0] || null;
+
 // ---------- textos de series ----------
-export function setLabel(kind, s) {
+// `pk` = peso de la placa si el ejercicio va con placas (unitFor); si no, null.
+export function setLabel(kind, s, pk = null) {
   if (!s) return '';
   if (kind === 'time') return fmtSec(s.sec);
-  if (kind === 'weight_reps') return `${fmtNum(s.kg)} kg × ${s.reps ?? ''}`;
+  if (kind === 'weight_reps') return `${loadText(loadValue(s, pk), pk)} × ${s.reps ?? ''}`;
   return `${s.reps ?? ''} reps`;
 }
 
-// "3 × 10 con 8 kg", "3 × 15", "3 × 0:45" o la lista si cambian entre series.
-export function describeSets(kind, sets) {
+// "3 × 10 con 8 kg", "3 × 10 con 3 placas", "3 × 15", "3 × 0:45" o la lista si cambian.
+export function describeSets(kind, sets, pk = null) {
   if (!sets || !sets.length) return '';
   const n = sets.length;
   const same = (k) => sets.every((s) => s[k] === sets[0][k]);
@@ -51,49 +80,164 @@ export function describeSets(kind, sets) {
     return same('sec') ? `${n} × ${fmtSec(sets[0].sec)}` : sets.map((s) => fmtSec(s.sec)).join(', ');
   }
   if (kind === 'weight_reps') {
-    if (same('kg') && same('reps')) return `${n} × ${sets[0].reps} con ${fmtNum(sets[0].kg)} kg`;
-    if (same('kg')) return `${sets.map((s) => s.reps).join(', ')} reps con ${fmtNum(sets[0].kg)} kg`;
-    return sets.map((s) => `${fmtNum(s.kg)}×${s.reps}`).join(', ') + ' (kg × reps)';
+    const loads = sets.map((s) => loadValue(s, pk));
+    const sameLoad = loads.every((v) => v === loads[0]);
+    if (sameLoad && same('reps')) return `${n} × ${sets[0].reps} con ${loadText(loads[0], pk)}`;
+    if (sameLoad) return `${sets.map((s) => s.reps).join(', ')} reps con ${loadText(loads[0], pk)}`;
+    return sets.map((s, i) => `${fmtNum(loads[i], 2)}×${s.reps}`).join(', ') + (pk ? ' (placas × reps)' : ' (kg × reps)');
   }
   return same('reps') ? `${n} × ${sets[0].reps}` : `${sets.map((s) => s.reps).join(', ')} reps`;
 }
 
-const KIND_DEFAULTS = { reps: { reps: 10 }, weight_reps: { reps: 10, kg: null }, time: { sec: 30 } };
+// ---------- sugerencia "hoy prueba" (plan 5.3) ----------
+const maxOf = (xs) => xs.reduce((m, x) => (x != null && x > m ? x : m), -Infinity);
 
-// Valor sugerido para una serie vacía: objetivo de la rutina -> misma serie la última
-// vez -> la serie anterior de hoy -> un valor por defecto.
+// Qué probar hoy según las últimas veces. Con peso: progresión doble (subes reps dentro
+// del rango y, cuando llegas al máximo en todas las series, subes un paso de peso).
+export function progressionFor(data, exerciseId, session) {
+  const ex = exerciseById(data, exerciseId);
+  if (!ex) return null;
+  const [last, prev] = performances(data, exerciseId, session, 2);
+  if (!last) return null;
+  const at = (n) => last.sets.find((s) => s.n === n) || last.sets[last.sets.length - 1];
+
+  if (ex.kind === 'time') {
+    const best = maxOf(last.sets.map((s) => s.sec));
+    return {
+      mode: best >= 90 ? 'variant' : 'more',
+      secFor: (n) => (at(n).sec || 0) + 5,
+      text: best >= 90 ? 'Pasas de 1:30: prueba una variante más difícil.' : 'Hoy prueba 5 s más en cada serie.',
+    };
+  }
+  if (ex.kind === 'reps') {
+    const best = maxOf(last.sets.map((s) => s.reps));
+    return {
+      mode: best >= 20 ? 'variant' : 'more',
+      repsFor: (n) => (at(n).reps || 0) + 1,
+      text: best >= 20
+        ? 'Pasas de 20 seguidas: prueba una variante más difícil o un ejercicio con carga.'
+        : 'Hoy prueba 1 repetición más en cada serie.',
+    };
+  }
+
+  const pk = unitFor(data, ex);
+  const lv = (s) => loadValue(s, pk);
+  const top = maxOf(last.sets.map(lv));
+  if (!Number.isFinite(top)) return null;
+  const repMin = ex.repMin || 8;
+  const repMax = Math.max(repMin, ex.repMax || 12);
+  const step = pk ? 1 : ex.stepKg || data.settings.weightStepKg || 2;
+  const maxLoad = pk ? data.settings.stack.plates || 10 : Infinity;
+  const bestAtTop = (p) => maxOf(p.sets.filter((s) => lv(s) === top).map((s) => s.reps));
+  const allMax = last.sets.filter((s) => lv(s) === top).every((s) => (s.reps || 0) >= repMax);
+  let mode = 'reps';
+  let load = top;
+  if (allMax) {
+    if (top + step <= maxLoad + 1e-9) { mode = 'up'; load = round(top + step, 2); } else mode = 'ceiling';
+  } else if (prev && maxOf(prev.sets.map(lv)) === top && bestAtTop(last) < repMin && bestAtTop(prev) < repMin && top - step > 0) {
+    mode = 'down';
+    load = round(top - step, 2);
+  }
+  const repsFor = (n) => {
+    if (mode === 'up' || mode === 'down') return repMin;
+    const r = at(n).reps || repMin;
+    return mode === 'ceiling' ? r : Math.min(r + 1, repMax);
+  };
+  const lt = loadText(load, pk);
+  const text = {
+    up: `Hoy prueba ${lt} × ${repMin}: hiciste ${repMax} en todas, toca subir.`,
+    down: `Hoy prueba ${lt} × ${repMin}: dos veces por debajo de ${repMin}, baja un paso.`,
+    reps: `Hoy prueba ${lt} con 1 repetición más en cada serie (hasta ${repMax}).`,
+    ceiling: pk
+      ? 'Ya usas toda la columna: baja en 3 s, haz una pausa arriba o hazlo a una mano.'
+      : `Hoy repite ${lt} y baja más despacio.`,
+  }[mode];
+  return { mode, load, pk, repsFor, text };
+}
+
+// Valor sugerido para una serie vacía: la sugerencia "hoy prueba" -> objetivo de la
+// rutina -> la serie anterior de hoy -> un valor por defecto. Si hoy ya hiciste una
+// serie con otro peso, se respeta ese peso.
 export function placeholderFor(data, session, set) {
   const ex = exerciseById(data, set.exerciseId);
   const kind = ex ? ex.kind : 'reps';
-  const pick = (src) => (src ? { kg: src.kg ?? null, reps: src.reps ?? null, sec: src.sec ?? null } : null);
+  const pk = unitFor(data, ex);
+  const out = (load, reps, sec) => ({
+    kg: kind === 'weight_reps' ? (pk ? kgFromPlates(data.settings, load) : load ?? null) : null,
+    plates: pk ? load ?? null : null,
+    reps: kind === 'time' ? null : reps ?? null,
+    sec: kind === 'time' ? sec ?? null : null,
+  });
+  const earlier = setsOf(data, session.id, set.exerciseId).filter((s) => s.n < set.n && s.done);
+  const today = earlier[earlier.length - 1];
+  const prog = progressionFor(data, set.exerciseId, session);
+  if (prog) {
+    const load = today && kind === 'weight_reps' ? loadValue(today, pk) : prog.load;
+    return out(load, prog.repsFor ? prog.repsFor(set.n) : null, prog.secFor ? prog.secFor(set.n) : null);
+  }
   const t = set.target;
   if (t && (t.reps != null || t.kg != null || t.sec != null)) {
-    const last = lastPerformance(data, set.exerciseId, session);
-    const prevSame = last ? last.sets.find((s) => s.n === set.n) || last.sets[last.sets.length - 1] : null;
-    return {
-      kg: t.kg ?? (prevSame ? prevSame.kg : null),
-      reps: t.reps ?? (prevSame ? prevSame.reps : KIND_DEFAULTS[kind].reps ?? null),
-      sec: t.sec ?? (prevSame ? prevSame.sec : KIND_DEFAULTS[kind].sec ?? null),
-    };
+    const tLoad = t.kg != null ? (pk ? round(t.kg / pk, 2) : t.kg) : today ? loadValue(today, pk) : null;
+    return out(tLoad, t.reps ?? (today ? today.reps : (ex && ex.repMin) || 10), t.sec ?? (today ? today.sec : 30));
   }
-  const last = lastPerformance(data, set.exerciseId, session);
-  if (last) return pick(last.sets.find((s) => s.n === set.n) || last.sets[last.sets.length - 1]);
-  const earlier = setsOf(data, session.id, set.exerciseId).filter((s) => s.n < set.n && s.done);
-  if (earlier.length) return pick(earlier[earlier.length - 1]);
-  return { kg: null, reps: null, sec: null, ...KIND_DEFAULTS[kind] };
+  if (today) return out(loadValue(today, pk), today.reps, today.sec);
+  return out(null, kind === 'weight_reps' ? (ex && ex.repMin) || 10 : 10, 30);
 }
 
 // ¿Están los datos necesarios para dar la serie por hecha?
-export function missingFor(kind, v) {
+export function missingFor(kind, v, stack = false) {
   if (kind === 'time') return v.sec == null || v.sec <= 0 ? 'Indica los segundos' : null;
   if (v.reps == null || v.reps <= 0) return 'Indica las repeticiones';
-  if (kind === 'weight_reps' && v.kg == null) return 'Indica los kg';
+  if (kind === 'weight_reps' && stack && v.plates == null) return 'Indica las placas';
+  if (kind === 'weight_reps' && !stack && v.kg == null) return 'Indica los kg';
   return null;
 }
 
+// ---------- récords (plan 5.2 y 5.4) ----------
+// Cifra principal de una serie: reps, segundos o 1RM estimado (Epley) con peso.
+export const mainMetric = (kind, s) =>
+  (kind === 'time' ? s.sec || 0 : kind === 'weight_reps' ? (s.kg || 0) * (1 + (s.reps || 0) / 30) : s.reps || 0);
+
+// Series que son récord: en cada sesión, la mejor serie de cada ejercicio si supera
+// todo lo anterior (la primera vez no cuenta). Se calcula siempre desde los datos, así
+// editar o borrar una serie antigua no deja récords mal marcados.
+let recordCache = { sets: null, sessions: null, exercises: null, ids: new Set() };
+export function recordIds(data) {
+  const c = recordCache;
+  if (c.sets === data.sets && c.sessions === data.sessions && c.exercises === data.exercises) return c.ids;
+  const kindOf = new Map(data.exercises.map((e) => [e.id, e.kind]));
+  const bySession = new Map();
+  data.sets.forEach((s) => {
+    if (!s.done) return;
+    if (!bySession.has(s.sessionId)) bySession.set(s.sessionId, []);
+    bySession.get(s.sessionId).push(s);
+  });
+  const best = new Map();
+  const ids = new Set();
+  [...data.sessions].sort((a, b) => a.startedAt - b.startedAt).forEach((ses) => {
+    const top = new Map();
+    (bySession.get(ses.id) || []).forEach((s) => {
+      const m = mainMetric(kindOf.get(s.exerciseId) || 'reps', s);
+      const cur = top.get(s.exerciseId);
+      if (!cur || m > cur.m) top.set(s.exerciseId, { set: s, m });
+    });
+    top.forEach(({ set, m }, exId) => {
+      const prevBest = best.get(exId);
+      if (prevBest !== undefined && m > prevBest + 1e-9) ids.add(set.id);
+      if (prevBest === undefined || m > prevBest) best.set(exId, m);
+    });
+  });
+  recordCache = { sets: data.sets, sessions: data.sessions, exercises: data.exercises, ids };
+  return ids;
+}
+export const sessionRecords = (data, sessionId) => {
+  const ids = recordIds(data);
+  return data.sets.filter((s) => s.sessionId === sessionId && ids.has(s.id));
+};
+
 // ---------- sesiones ----------
 const blankSet = (sessionId, exerciseId, n, target = null, done = false) => ({
-  id: uid(), sessionId, exerciseId, n, kg: null, reps: null, sec: null, rpe: null, done, isRecord: false, target,
+  id: uid(), sessionId, exerciseId, n, kg: null, plates: null, reps: null, sec: null, rpe: null, done, isRecord: false, target,
 });
 
 export function startSession(data, { routineId = null, fromSessionId = null, id = uid() } = {}) {
@@ -184,7 +328,7 @@ export function addSet(data, sessionId, exerciseId, values = null) {
   const last = existing[existing.length - 1];
   const n = existing.length ? Math.max(...existing.map((s) => s.n)) + 1 : 1;
   const s = blankSet(sessionId, exerciseId, n, last ? last.target : null, !!(session && session.endedAt != null));
-  if (values) Object.assign(s, { kg: values.kg ?? null, reps: values.reps ?? null, sec: values.sec ?? null });
+  if (values) Object.assign(s, { kg: values.kg ?? null, plates: values.plates ?? null, reps: values.reps ?? null, sec: values.sec ?? null });
   return { ...data, sets: [...data.sets, s] };
 }
 
@@ -220,7 +364,7 @@ export function finishSession(data, sessionId, { feeling = null, notes = '', sav
     sessions: data.sessions.map((s) =>
       s.id === sessionId ? { ...s, exerciseIds, endedAt: Date.now(), feeling, notes, restEndsAt: null, current: 0 } : s),
   };
-  if (saveAsRoutine && !session.routineId) {
+  if (saveAsRoutine && !session.routineId && !session.test) {
     const routine = routineFromSession(next, sessionId, routineName);
     next = {
       ...next,
@@ -243,12 +387,26 @@ export function deleteSession(data, sessionId) {
 export function cleanEditedSession(data, sessionId) {
   const session = sessionById(data, sessionId);
   if (!session) return data;
-  const isEmpty = (s) => s.reps == null && s.kg == null && s.sec == null;
+  const isEmpty = (s) => s.reps == null && s.kg == null && s.sec == null && s.plates == null;
   const sets = data.sets.filter((s) => s.sessionId !== sessionId || !isEmpty(s)).map((s) =>
     (s.sessionId === sessionId ? { ...s, done: true } : s));
   const exerciseIds = session.exerciseIds.filter((exId) => sets.some((s) => s.sessionId === sessionId && s.exerciseId === exId));
   return { ...data, sets, sessions: data.sessions.map((s) => (s.id === sessionId ? { ...s, exerciseIds, current: 0 } : s)) };
 }
+
+// ---------- prueba de fuerza (plan 4.0) ----------
+export const STRENGTH_TEST = [
+  { exerciseId: 'ex_flexiones', how: 'Flexiones: todas las que puedas seguidas, con buena técnica.' },
+  { exerciseId: 'ex_plancha', how: 'Plancha: aguanta hasta que no puedas mantener la postura.' },
+  { exerciseId: 'ex_sentadillas', how: 'Sentadillas: todas las que puedas en 1 minuto.' },
+];
+export function startStrengthTest(data, id = uid()) {
+  let d = startSession(data, { id });
+  d = updateSession(d, id, { routineName: 'Prueba de fuerza', test: true });
+  STRENGTH_TEST.forEach(({ exerciseId }) => { if (exerciseById(d, exerciseId)) d = addExerciseToSession(d, id, exerciseId, 1); });
+  return updateSession(d, id, { current: 0 });
+}
+export const strengthTests = (data) => finishedSessions(data).filter((s) => s.test);
 
 // ---------- rutinas ----------
 export function routineFromSession(data, sessionId, name) {
@@ -285,16 +443,92 @@ export const deleteRoutine = (data, routineId) => ({
     const r = routineById(data, routineId);
     return { ...s, routineId: null, routineName: r ? r.name : s.routineName };
   }),
+  settings: {
+    ...data.settings,
+    cycle: (data.settings.cycle || []).filter((id) => id !== routineId),
+    extraRoutineId: data.settings.extraRoutineId === routineId ? null : data.settings.extraRoutineId,
+  },
 });
+
+// Plan base Torso / Pierna (plan 1 y 5.12). [id del ejercicio sin 'ex_', series, segundos]
+export const DEFAULT_PLAN = [
+  { name: 'Torso A', items: [['press_pecho_maquina', 4], ['jalon_pecho', 4], ['press_hombros', 3], ['remo_polea_baja', 3], ['triceps_polea_alta', 2], ['curl_polea_baja', 2]] },
+  { name: 'Pierna A', items: [['sentadilla_goblet', 4], ['peso_muerto_rumano', 3], ['extension_cuadriceps', 3], ['curl_femoral', 3], ['plancha', 3, 30]] },
+  { name: 'Torso B', items: [['press_pecho_suelo', 3], ['aperturas_contractor', 3], ['remo_mancuerna', 3], ['jalon_estrecho', 3], ['elevaciones_laterales', 3], ['curl_martillo', 2]] },
+  { name: 'Pierna B', items: [['sentadilla_bulgara', 3], ['hip_thrust', 3], ['curl_femoral', 3], ['extension_cuadriceps', 3], ['crunch_polea', 3]] },
+  { name: 'Extra · Hombros, brazos y core', items: [['lateral_polea_baja', 3], ['face_pull', 3], ['curl_biceps', 3], ['triceps_sobre_cabeza', 3], ['elevacion_piernas', 3]] },
+];
+
+// Crea las 5 rutinas del plan base y las pone en el turno (la 5.ª como extra).
+export function createDefaultPlan(data) {
+  const names = new Set(data.routines.map((r) => r.name));
+  const now = Date.now();
+  const routines = DEFAULT_PLAN.map((p, i) => {
+    let name = p.name;
+    for (let k = 2; names.has(name); k++) name = `${p.name} (${k})`;
+    names.add(name);
+    const items = p.items
+      .filter(([id]) => exerciseById(data, 'ex_' + id))
+      .map(([id, sets, sec]) => ({ exerciseId: 'ex_' + id, sets, targetReps: null, targetKg: null, targetSec: sec ?? null }));
+    return { id: uid() + i, name, items, createdAt: now + i };
+  });
+  return {
+    ...data,
+    routines: [...data.routines, ...routines],
+    settings: { ...data.settings, cycle: routines.slice(0, 4).map((r) => r.id), extraRoutineId: routines[4].id },
+  };
+}
+
+// ---------- turno de rutinas (plan 5.12) ----------
+export const cycleRoutines = (data) => (data.settings.cycle || []).map((id) => routineById(data, id)).filter(Boolean);
+
+// La siguiente rutina del turno: la que va después de la última que hiciste del turno.
+export function nextInCycle(data) {
+  const cyc = cycleRoutines(data);
+  if (!cyc.length) return null;
+  const ids = cyc.map((r) => r.id);
+  const lastDone = finishedSessions(data).find((s) => ids.includes(s.routineId));
+  return lastDone ? cyc[(ids.indexOf(lastDone.routineId) + 1) % cyc.length] : cyc[0];
+}
+
+// Entrenos terminados esta semana (lunes a domingo), sin contar la prueba de fuerza.
+export function weekSessions(data, today = todayISO()) {
+  const from = weekStart(today);
+  const to = addDays(from, 6);
+  return finishedSessions(data).filter((s) => !s.test && s.date >= from && s.date <= to);
+}
+
+// Qué toca hoy: la siguiente del turno y, si ya cumpliste la semana, la extra.
+export function todaySuggestion(data, today = todayISO()) {
+  const next = nextInCycle(data);
+  const extraR = data.settings.extraRoutineId ? routineById(data, data.settings.extraRoutineId) : null;
+  const week = weekSessions(data, today);
+  const goal = (data.profile && data.profile.sessionsPerWeek) || 4;
+  const extraDone = !!extraR && week.some((s) => s.routineId === extraR.id);
+  return { next, extra: week.length >= goal && extraR && !extraDone ? extraR : null, done: week.length, goal };
+}
 
 // ---------- ejercicios ----------
 export function saveExercise(data, ex) {
   const exists = data.exercises.some((e) => e.id === ex.id);
   if (exists) return { ...data, exercises: data.exercises.map((e) => (e.id === ex.id ? { ...e, ...ex } : e)) };
-  const created = { id: 'ex_' + uid(), custom: true, archived: false, ...ex };
+  const created = { id: 'ex_' + uid(), custom: true, archived: false, load: 'kg', stepKg: null, repMin: 8, repMax: 12, ...ex };
   return { ...data, exercises: [...data.exercises, created] };
 }
 export const exerciseHasHistory = (data, exerciseId) => data.sets.some((s) => s.exerciseId === exerciseId);
+
+// Cambia la columna de la máquina. Si cambia el peso de la placa, los kg de las series
+// con placas se recalculan (lo que hiciste fueron placas; los kg salen de ellas).
+export function updateStack(data, patch) {
+  const settings = { ...data.settings, stack: { ...data.settings.stack, ...patch } };
+  const pk = plateKg(settings);
+  const stackIds = new Set(data.exercises.filter(isStack).map((e) => e.id));
+  return {
+    ...data,
+    settings,
+    sets: data.sets.map((s) => (stackIds.has(s.exerciseId) && s.plates != null ? { ...s, kg: round(s.plates * pk, 2) } : s)),
+  };
+}
 
 // ---------- peso corporal y medidas (uno por día: se sobrescribe) ----------
 export function setBodyweight(data, date, kg) {
@@ -310,8 +544,10 @@ export function setMeasurement(data, entry) {
 export const deleteMeasurement = (data, date) => ({ ...data, measurements: data.measurements.filter((m) => m.date !== date) });
 
 export const MEASURES = [
-  { key: 'waist', label: 'Cintura' },
-  { key: 'chest', label: 'Pecho' },
-  { key: 'arm', label: 'Brazo' },
-  { key: 'thigh', label: 'Muslo' },
+  { key: 'waist', label: 'Cintura', help: 'Hombre: a la altura del ombligo. Mujer: en la parte más estrecha.' },
+  { key: 'chest', label: 'Pecho', help: 'A la altura de los pezones, con los brazos relajados.' },
+  { key: 'arm', label: 'Brazo', help: 'En la parte más ancha, siempre del mismo lado y de la misma forma (relajado o contraído).' },
+  { key: 'thigh', label: 'Muslo', help: 'En la parte más ancha, de pie y relajado.' },
+  { key: 'neck', label: 'Cuello', help: 'Justo debajo de la nuez, sin apretar la cinta.' },
+  { key: 'hip', label: 'Cadera', help: 'En la parte más ancha de los glúteos.' },
 ];

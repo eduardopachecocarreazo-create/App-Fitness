@@ -7,7 +7,7 @@ import { useTheme } from '../ui/theme';
 import { useApp, H1, Btn, Card, Row, Muted, Segmented, Sheet, ConfirmSheet } from '../ui/kit';
 import { BodyweightSheet, MeasurementsSheet } from './sheets';
 import { fmtDateLong, fmtDuration, fmtNum, plural } from '../lib/data';
-import { finishedSessions, sessionTitle, exerciseById, setsOf, describeSets, deleteSession, MEASURES } from '../lib/workout';
+import { finishedSessions, sessionTitle, exerciseById, setsOf, describeSets, deleteSession, unitFor, MEASURES } from '../lib/workout';
 
 const FEELING_LABEL = { 1: 'Fatal', 2: 'Mal', 3: 'Normal', 4: 'Bien', 5: 'Genial' };
 
@@ -66,7 +66,7 @@ export default function Historial({ openWorkout }) {
           {data.measurements.length ? [...data.measurements].reverse().map((m) => (
             <button key={m.date} type="button" style={{ ...rowBtn, flexDirection: 'column', alignItems: 'stretch', gap: 6 }} onClick={() => setMsDate(m.date)}>
               <span>{fmtDateLong(m.date)}</span>
-              <span style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 6, fontSize: 13, color: t.muted }}>
+              <span style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 6, fontSize: 13, color: t.muted }}>
                 {MEASURES.map(({ key, label }) => (
                   <span key={key}>{label}<br /><b style={{ color: t.text, fontSize: 15 }}>{m[key] != null ? fmtNum(m[key]) : '—'}</b></span>
                 ))}
@@ -104,7 +104,7 @@ function SessionDetailSheet({ sessionId, onClose, onEdit }) {
               return (
                 <Row key={exId} align="flex-start" style={{ borderTop: `1px solid ${t.surfaceAlt}`, paddingTop: 10 }}>
                   <span style={{ fontSize: 15 }}>{ex ? ex.name : 'Ejercicio'}</span>
-                  <span style={{ fontSize: 13, color: t.muted, textAlign: 'right' }}>{describeSets(ex ? ex.kind : 'reps', sets)}</span>
+                  <span style={{ fontSize: 13, color: t.muted, textAlign: 'right' }}>{describeSets(ex ? ex.kind : 'reps', sets, unitFor(data, ex))}</span>
                 </Row>
               );
             })}

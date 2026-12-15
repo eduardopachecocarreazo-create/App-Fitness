@@ -99,7 +99,8 @@ Un único objeto `data`, guardado entero bajo `fitness_data_v1`, igual que en Mi
     birthDate: string,              // 'YYYY-MM-DD'; la edad se calcula, así nunca queda vieja
     heightCm: number,
     goal: 'recomp' | 'cut' | 'bulk' | 'maintain',   // empieza en 'recomp'
-    activity: 1.2 | 1.375 | 1.55 | 1.725,          // actividad total con el entreno: 1,55 con 4–5 entrenos y trabajo sentado
+    daily: 'sit' | 'stand' | 'physical',          // tu día fuera del entreno; con sessionsPerWeek da el factor
+                                    //   de actividad (5.7): 1,55 con 4–5 entrenos y trabajo sentado
     sessionsPerWeek: number,        // objetivo semanal: 4 (el 5.º día cuenta como extra)
     startDate: string,              // día 0: el punto de partida
     kcalAdjust: number,             // % sobre el mantenimiento: −10 en recomposición (de 0 a −20)
@@ -416,7 +417,7 @@ Pensada para comer parecido casi todos los días: lo normal es anotar con uno o 
 ### 5.7 Objetivos de comida (v1.1)
 
 - **Gasto en reposo** (Mifflin-St Jeor): 10 × peso (kg) + 6,25 × estatura (cm) − 5 × edad, más 5 en hombres o menos 161 en mujeres.
-- **Mantenimiento estimado** = gasto en reposo × `activity`.
+- **Mantenimiento estimado** = gasto en reposo × factor de actividad. El factor sale de `sessionsPerWeek` y `daily`: 1,375 / 1,55 / 1,725 / 1,9 (2 o menos entrenos, 3 a 5, 6 o más; un escalón más si pasas el día de pie y dos si tu trabajo es físico).
 - **Calorías objetivo** = mantenimiento × (1 + `kcalAdjust` / 100). En recomposición, −10 %. Si `kcalTarget` tiene valor, manda ese.
 - **Proteína** = `proteinPerKg` × peso medio de la semana (2 g/kg por defecto).
 - **Grasa:** al menos 0,8 g/kg. **Carbohidratos:** el resto de las calorías.

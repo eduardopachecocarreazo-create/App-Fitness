@@ -187,7 +187,7 @@ export function DateInput({ value, onChange, id, max }) {
   return (
     <input id={id} type="date" value={value} max={max} onChange={(e) => e.target.value && onChange(e.target.value)}
       style={{ width: '100%', height: 44, borderRadius: 12, border: `1px solid ${t.border}`, background: t.bg,
-        color: t.text, fontSize: 16, padding: '0 12px', outline: 'none', colorScheme: 'dark' }} />
+        color: t.text, fontSize: 16, padding: '0 12px', outline: 'none', colorScheme: t.mode || 'dark' }} />
   );
 }
 
