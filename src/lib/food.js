@@ -2,7 +2,7 @@
 // comidas guardadas, días tipo, registro diario y objetivos. Funciones puras: reciben
 // `food` y devuelven un `food` nuevo, para usarlas con setFood(f => fn(f, ...)).
 
-import { uid, round } from './data';
+import { uid, round, todayISO } from './data';
 import { SEED_FOODS, SEED_RECIPES } from './foods-co';
 import { bodyStats } from './body';
 
@@ -209,8 +209,12 @@ export function saveRecipe(food, r) {
 }
 
 // Calorías: null = usar las del perfil.
-export const setKcalTarget = (food, kcal) => ({
-  ...food, settings: { ...food.settings, kcalTarget: kcal == null ? null : Math.round(kcal), lastTargetUpdate: kcal == null ? null : new Date().toISOString().slice(0, 10) },
+export const setKcalTarget = (food, kcal, today = todayISO()) => ({
+  ...food, settings: { ...food.settings, kcalTarget: kcal == null ? null : Math.round(kcal), lastTargetUpdate: kcal == null ? null : today },
+});
+// "Ahora no" a la propuesta de Progreso: no se vuelve a proponer en una semana.
+export const dismissTarget = (food, kcal, today = todayISO()) => ({
+  ...food, settings: { ...food.settings, dismissedTarget: { kcal, date: today } },
 });
 
 // ---------- recientes y frecuentes ----------

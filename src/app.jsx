@@ -184,9 +184,9 @@ export function App() {
           ) : (
             <div style={{ maxWidth: 640, margin: '0 auto', paddingTop: 'calc(env(safe-area-inset-top) + 16px)',
               paddingBottom: `calc(${active ? 148 : 92}px + env(safe-area-inset-bottom))` }}>
-              {tab === 'hoy' ? <Hoy openWorkout={openWorkout} openFood={openFood} now={now} /> : null}
+              {tab === 'hoy' ? <Hoy openWorkout={openWorkout} openFood={openFood} onStartTest={startTest} now={now} /> : null}
               {tab === 'comida' ? <Comida date={foodDate} setDate={setFoodDate} /> : null}
-              {tab === 'progreso' ? <Progreso /> : null}
+              {tab === 'progreso' ? <Progreso openWorkout={openWorkout} openFood={openFood} onStartTest={startTest} /> : null}
               {tab === 'historial' ? <Historial openWorkout={openWorkout} openFood={openFood} /> : null}
               {tab === 'ajustes' ? <Ajustes onStartTest={startTest} onRepeatOnboarding={() => setData((d) => ({ ...d, settings: { ...d.settings, onboardingCompleted: false } }))} /> : null}
             </div>

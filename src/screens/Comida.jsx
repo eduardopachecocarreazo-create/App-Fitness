@@ -11,8 +11,9 @@ import { fmtDateLong, fmtNum, todayISO, addDays, daysBetween } from '../lib/data
 import { listText } from '../lib/body';
 import {
   SLOTS, dayEntries, dayTotals, dayTargets, isIncomplete, toggleIncomplete, copyDay, saveMealFromSlot,
-  saveDayTemplate, applyTemplate, templateValues, amountText, setKcalTarget,
+  saveDayTemplate, applyTemplate, templateValues, amountText, setKcalTarget, dismissTarget,
 } from '../lib/food';
+import { targetProposal } from '../lib/progress';
 
 function dayName(date, today) {
   const diff = daysBetween(date, today);
@@ -85,6 +86,8 @@ export default function Comida({ date: dateProp, setDate }) {
           <IconBtn icon={ChevronRight} label="Día siguiente" onClick={() => go(1)} disabled={date >= today} />
         </Row>
       </header>
+
+      {date === today ? <TargetProposalCard /> : null}
 
       <Card style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         {tg.kcal ? (
@@ -239,5 +242,36 @@ export function TargetSheet({ open, onClose }) {
         datos, Progreso te dirá si conviene ajustar las calorías según tu peso real.
       </Muted>
     </Sheet>
+  );
+}
+
+// Propuesta de calorías con el mantenimiento real (plan 5.8). Nunca se aplica sola.
+export function TargetProposalCard() {
+  const t = useTheme();
+  const { data, food, setFood, toast } = useApp();
+  const today = todayISO();
+  const p = targetProposal(data, food, today);
+  if (!p) return null;
+  const { rm } = p;
+  return (
+    <Card style={{ display: 'flex', flexDirection: 'column', gap: 10, borderColor: `${t.accent}99` }}>
+      <Row justify="flex-start" gap={10}>
+        <Target size={20} color={t.accent} aria-hidden="true" />
+        <H2 style={{ fontSize: 18 }}>Ajusta tus calorías</H2>
+      </Row>
+      <div style={{ fontSize: 14, lineHeight: 1.5 }}>
+        Con {rm.days} días completos y {rm.weighIns} pesajes, tu mantenimiento real está en unas <b>{fmtNum(p.maintenance, 0)} kcal</b>
+        {' '}(comes {fmtNum(rm.avgKcal, 0)} de media y tu peso {rm.perWeek < 0 ? 'baja' : 'sube'} {fmtNum(Math.abs(rm.perWeek), 2)} kg por semana).
+        {' '}Para tu objetivo ({p.adj > 0 ? '+' : ''}{p.adj} %) toca:
+      </div>
+      <div style={{ fontFamily: t.fontDisplay, fontSize: 30, fontWeight: 600, lineHeight: 1.1 }}>
+        {fmtNum(p.proposed, 0)} kcal
+        {p.current ? <span style={{ fontFamily: t.fontBody, fontSize: 14, fontWeight: 500, color: t.muted }}> · ahora {fmtNum(p.current, 0)}</span> : null}
+      </div>
+      <Row gap={8}>
+        <Btn full onClick={() => { setFood((fd) => dismissTarget(fd, p.proposed, today)); toast('Vale. Lo volverás a ver dentro de una semana.'); }}>Ahora no</Btn>
+        <Btn full variant="primary" onClick={() => { setFood((fd) => setKcalTarget(fd, p.proposed, today)); toast(`Objetivo nuevo: ${fmtNum(p.proposed, 0)} kcal`); }}>Aceptar</Btn>
+      </Row>
+    </Card>
   );
 }

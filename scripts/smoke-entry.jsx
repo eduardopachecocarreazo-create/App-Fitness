@@ -18,6 +18,7 @@ import { ProfileSheet, CycleSheet } from '../src/screens/perfil';
 import * as B from '../src/lib/body';
 import { ageOn, weekStart, addDays } from '../src/lib/data';
 import * as F from '../src/lib/food';
+import * as P from '../src/lib/progress';
 import Comida, { TargetSheet } from '../src/screens/Comida';
 import { AddFoodSheet, AmountSheet, FoodEditorSheet, RecipeEditorSheet, FoodsSheet } from '../src/screens/food-sheets';
 
@@ -323,6 +324,87 @@ ok(tgM.kcal === 2200 && tgM.manual && Math.abs(tgM.protein * 4 + tgM.fat * 9 + t
 ok(F.dayTargets(bd, F.setKcalTarget(fdManual, null)).kcal === st.kcal, 'volver al del perfil');
 ok(F.dayTargets(normalizeData({}), fd).kcal == null, 'sin perfil ni peso: sin objetivo');
 
+console.log('Progreso: periodos y peso');
+const TD = '2026-12-15'; // martes
+let r0 = P.periodRange('week', TD);
+ok(r0.from === '2026-12-14' && r0.to === '2026-12-20' && r0.prevFrom === '2026-12-07' && r0.prevTo === '2026-12-13', 'semana de lunes a domingo y la anterior');
+r0 = P.periodRange('month', TD);
+ok(r0.from === '2026-12-01' && r0.to === '2026-12-31' && r0.prevFrom === '2026-11-01' && r0.prevTo === '2026-11-30', 'mes y mes anterior');
+r0 = P.periodRange('3m', TD);
+ok(r0.from === '2026-10-01' && r0.to === '2026-12-31' && r0.prevFrom === '2026-07-01' && r0.prevTo === '2026-09-30', '3 meses y los 3 anteriores');
+let pgd = { ...normalizeData({}), profile: { ...prof, startDate: '2026-11-10' } };
+for (let i = 0; i <= 35; i++) pgd = W.setBodyweight(pgd, addDays('2026-11-10', i), Math.round((82 - 0.04 * i) * 100) / 100);
+const tr = P.weightTrend(pgd, addDays(TD, -27), TD);
+ok(Math.abs(tr.perWeek + 0.28) < 0.01 && tr.n === 28, `tendencia del peso: ${tr.perWeek} kg por semana`);
+let gap = W.deleteBodyweight(pgd, '2026-11-30');
+for (let i = 1; i <= 6; i++) gap = W.deleteBodyweight(gap, addDays('2026-11-30', i));
+const ww = P.weeklyWeights(gap, TD, 8);
+ok(ww.length === 8 && ww[7].week === '2026-12-14' && ww[5].value === null && ww[6].value != null, 'semana sin pesajes: hueco en el gráfico');
+const wsum = P.weightSummary(pgd, TD);
+ok(wsum.delta === -1, `diferencia en 4 semanas: ${wsum.delta} kg`);
+
+console.log('Progreso: medidas, fuerza y lectura');
+pgd = W.setMeasurement(pgd, { date: '2026-11-10', waist: 90, neck: 38 });
+pgd = W.setMeasurement(pgd, { date: '2026-11-17', waist: 89.5, neck: 38 });
+pgd = W.setMeasurement(pgd, { date: '2026-12-14', waist: 88, neck: 38 });
+const mc = P.measureChange(pgd, 'waist', TD);
+ok(mc.prev.date === '2026-11-17' && mc.delta === -1.5, 'cintura contra la de hace unas 4 semanas');
+const baseS = [['ex_flexiones', [[20]]], ['ex_remo_mancuerna', [[20, 10], [20, 10]]], ['ex_sentadilla_goblet', [[16, 10]]], ['ex_plancha', [[60]]]];
+const newS = [['ex_flexiones', [[22]]], ['ex_remo_mancuerna', [[22, 10], [22, 9]]], ['ex_sentadilla_goblet', [[16, 12]]], ['ex_plancha', [[60]]]];
+pgd = doSession(pgd, 'pg1', baseS, { date: '2026-11-11' });
+pgd = doSession(pgd, 'pg2', baseS, { date: '2026-11-14' });
+['2026-11-24', '2026-11-28', '2026-12-02', '2026-12-06'].forEach((date, i) => { pgd = doSession(pgd, `ph${i}`, [['ex_press_hombros', [[10, 10], [10, 10], [10, 9]]]], { date }); });
+pgd = doSession(pgd, 'pg3', newS, { date: '2026-12-08' });
+pgd = doSession(pgd, 'pg4', newS, { date: '2026-12-12' });
+const si = P.strengthIndex(pgd, TD);
+ok(si.n === 4 && Math.abs(si.pct - 6.3) < 0.2, `índice de fuerza: ${si.pct} % con ${si.n} ejercicios`);
+ok(P.strengthIndex(pgd, TD, true).n === 4, 'índice desde el día 0');
+const rr = P.recompReading(pgd, TD);
+ok(rr.level === 'ok' && rr.title === 'Recomposición en marcha', `veredicto: ${rr.title}`);
+ok(rr.signals.weight.sig === 'down' && rr.signals.waist.sig === 'down' && rr.signals.strength.sig === 'up', 'las tres señales');
+let fat = pgd;
+for (let i = 0; i <= 35; i++) fat = W.setBodyweight(fat, addDays('2026-11-10', i), Math.round((80 + 0.1 * i) * 100) / 100);
+fat = W.setMeasurement(fat, { date: '2026-12-14', waist: 91, neck: 38 });
+ok(P.recompReading(fat, TD).title === 'Estás ganando grasa', 'sube el peso y la cintura: ganando grasa');
+const emptyR = P.recompReading(normalizeData({}), TD);
+ok(emptyR.level === 'missing' && emptyR.missing.length === 3, 'sin datos: dice qué falta');
+const s0 = P.sinceStart(pgd, TD);
+ok(s0.days === 35 && s0.weight.from > s0.weight.to && s0.waist.delta === -2 && s0.bf && s0.bf.delta < 0, 'desde el día 0: peso, cintura y % de grasa');
+const ba = P.bodyAt(pgd, '2026-12-14');
+ok(ba.bf != null && ba.fatKg != null && Math.abs(ba.fatKg + ba.leanKg - 80.6) < 0.6, 'cuerpo en una fecha');
+
+console.log('Progreso: músculos, ejercicios y pautas');
+const per = P.periodStats(pgd, '2026-12-01', '2026-12-31');
+ok(per.sessions === 4 && per.sets === 16 && per.reps > 0 && per.volume > 0, `periodo: ${per.sessions} entrenos y ${per.sets} series`);
+const spm = P.setsPerMuscle(doSession(pgd, 'pgw', newS, { date: '2026-12-14' }), TD);
+ok(spm.find((x) => x.group === 'Espalda').sets === 2 && spm.find((x) => x.group === 'Pecho').sets === 1, 'series por músculo de la semana');
+const exw = P.exerciseWeekly(pgd, 'ex_remo_mancuerna', TD);
+ok(exw.length === 8 && exw[6].value === Math.round(22 * (1 + 10 / 30) * 10) / 10 && exw[6].volume === 2 * (22 * 10 + 22 * 9), 'por ejercicio: mejor 1RM y volumen de la semana');
+ok(P.exercisesWithHistory(pgd)[0].id !== undefined && P.exerciseRecords(pgd, 'ex_flexiones').length === 1, 'ejercicios con historial y récords');
+ok(P.stuckExercises(pgd, TD).map((e) => e.id).sort().join() === 'ex_plancha,ex_press_hombros', 'estancados 3 sesiones: press de hombros y plancha (el resto mejora)');
+let pf = F.normalizeFood({});
+for (let i = 0; i < 21; i++) {
+  const date = addDays('2026-11-24', i);
+  if (i % 7 !== 3) pf = F.addItems(pf, date, 'almuerzo', [{ name: 'Día normal', kcal: 2700, protein: 100 }]);
+}
+const fwk = P.foodWeek(pgd, pf, TD);
+ok(fwk.logged === 6 && fwk.kcal === 2700 && fwk.lowProtein === 6, 'comida de la semana y días con poca proteína');
+const rm = P.realMaintenance(pgd, pf, TD);
+ok(rm.ready && rm.days === 18 && rm.kcal === 3010, `mantenimiento real: ${rm.kcal} kcal`);
+ok(!P.realMaintenance(pgd, F.normalizeFood({}), TD).ready, 'sin comida no hay mantenimiento real');
+const prop = P.targetProposal(pgd, pf, TD);
+ok(prop && prop.proposed === 2710, `propuesta de objetivo: ${prop && prop.proposed} kcal`);
+ok(!P.targetProposal(pgd, F.dismissTarget(pf, 2710, TD), TD) && !P.targetProposal(pgd, F.setKcalTarget(pf, 2710, TD), TD), '"ahora no" y aceptar: no se vuelve a proponer');
+ok(!P.targetProposal(pgd, F.setKcalTarget(pf, 2650, '2026-12-01'), TD), 'no propone si la diferencia es de 100 kcal o menos');
+const gl = P.guidelines(pgd, pf, TD).map((g) => g.id);
+ok(gl.includes('protein') && gl.includes('stuck') && gl.includes('test') && gl.includes('backup') && !gl.includes('weigh') && !gl.includes('measure'), `pautas: ${gl.join(', ')}`);
+const glThu = P.guidelines(doSession(pgd, 'pgw2', [['ex_flexiones', [[22]]]], { date: '2026-12-14' }), pf, '2026-12-17').map((g) => g.id);
+ok(glThu.includes('muscles') && glThu.includes('sessions'), 'jueves: pocas series y entrenos de la semana');
+const glNew = P.guidelines(normalizeData({}), F.normalizeFood({}), TD).map((g) => g.id);
+ok(glNew.includes('measure') && glNew.includes('weigh') && !glNew.includes('backup'), 'app nueva: medir y pesarse');
+const unfinished = W.startSession(pgd, { id: 'old' });
+ok(P.guidelines({ ...unfinished, sessions: unfinished.sessions.map((x) => (x.id === 'old' ? { ...x, date: '2026-12-10' } : x)) }, pf, TD)[0].id === 'unfinished', 'entreno sin terminar de otro día: la primera pauta');
+
 console.log('Pantallas');
 const FOOD0 = F.normalizeFood({});
 const renderWith = (data, el, label, food = FOOD0) => {
@@ -407,6 +489,14 @@ const hoyFood = renderWith({ ...bd, settings: { ...bd.settings, onboardingComple
 ok(hoyFood.includes('Comida de hoy'), 'Hoy: tarjeta de comida');
 renderWith({ ...bd, settings: { ...bd.settings, mode: 'light' } }, <Comida date={D1} setDate={noop} />, 'Comida en modo claro', fd);
 renderWith(bd, <Ajustes onStartTest={noop} onRepeatOnboarding={noop} />, 'Ajustes con comida', fd);
+const prHtml = renderWith(pgd, <Progreso openWorkout={noop} openFood={noop} onStartTest={noop} />, 'Progreso con datos', pf);
+ok(prHtml.includes('Tu recomposición') && prHtml.includes('<svg') && prHtml.includes('Series por músculo'), 'Progreso: lectura y gráficos');
+renderWith(normalizeData({}), <Progreso />, 'Progreso con la app vacía');
+renderWith({ ...pgd, settings: { ...pgd.settings, mode: 'light' } }, <Progreso openWorkout={noop} openFood={noop} onStartTest={noop} />, 'Progreso en modo claro', pf);
+const cProp = renderWith(pgd, <Comida date={null} setDate={noop} />, 'Comida con propuesta de calorías', pf);
+ok(cProp.includes('Ajusta tus calorías'), 'Comida: propuesta del mantenimiento real');
+const hoyP = renderWith(pgd, <Hoy openWorkout={noop} openFood={noop} onStartTest={noop} now={Date.now()} />, 'Hoy con pauta', pf);
+ok(hoyP.includes('Pauta de hoy'), 'Hoy: la pauta del día');
 
 console.log(failures ? `\n${failures} FALLO(S)` : '\nTodo correcto');
 if (failures) process.exitCode = 1;

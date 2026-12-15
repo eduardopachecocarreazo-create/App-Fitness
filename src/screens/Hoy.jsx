@@ -11,16 +11,12 @@ import { fmtDateLong, fmtDateRelative, fmtNum, fmtClock, todayISO, daysBetween, 
 import { activeSession, finishedSessions, sessionTitle, exerciseById, startSession, todaySuggestion, MEASURES } from '../lib/workout';
 import { exportFullBackup } from '../lib/backup';
 import { dayTotals, dayTargets, dayEntries } from '../lib/food';
+import { backupDaysPending as backupPending, guidelines } from '../lib/progress';
+import { GuidelinesCard } from './Progreso';
 
-export function backupDaysPending(data) {
-  const hasData = data.sessions.some((s) => s.endedAt != null) || data.bodyweight.length || data.measurements.length;
-  if (!hasData) return null;
-  if (!data.settings.lastBackupDate) return Infinity;
-  const days = daysBetween(data.settings.lastBackupDate, todayISO());
-  return days > 7 ? days : null;
-}
+export const backupDaysPending = (data) => backupPending(data, todayISO());
 
-export default function Hoy({ openWorkout, openFood, now }) {
+export default function Hoy({ openWorkout, openFood, onStartTest, now }) {
   const t = useTheme();
   const { data, setData, food, toast } = useApp();
   const [bwOpen, setBwOpen] = useState(false);
@@ -39,6 +35,8 @@ export default function Hoy({ openWorkout, openFood, now }) {
   const p = data.profile;
   const profileIncomplete = !p || !p.sex || !p.birthDate || !p.heightCm;
   const suggested = sug.extra || sug.next;
+  // La pauta del día: la primera que aplique (la copia ya tiene su propio aviso arriba).
+  const pauta = guidelines(data, food, today).filter((g) => g.id !== 'backup').slice(0, 1);
 
   const start = (opts) => {
     const id = uid();
@@ -82,6 +80,8 @@ export default function Hoy({ openWorkout, openFood, now }) {
           <ChevronRight size={18} color={t.muted} aria-hidden="true" />
         </Card>
       ) : null}
+
+      <GuidelinesCard items={pauta} title="Pauta de hoy" openWorkout={openWorkout} openFood={openFood} onStartTest={onStartTest} />
 
       <Card style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         <Row>

@@ -455,6 +455,8 @@ Mira las últimas 4 semanas y necesita al menos 2 semanas de datos. Señales:
 
 Cualquier otra combinación: "Sin cambios claros todavía", con las tres señales a la vista. Los cortes son un punto de partida y se ajustan con el uso.
 
+Cómo quedó construido (fase 4): la señal del peso necesita al menos 4 pesajes repartidos en 10 días o más de las últimas 4 semanas; la de cintura, una medida de los últimos 35 días y otra al menos 14 días anterior; "fuerza estancada 3 semanas" = el índice queda entre −2 % y +2 % hoy, hace 7 días y hace 14.
+
 ### 5.10 Índice de fuerza (v1.1)
 
 - Para cada ejercicio, su cifra principal (5.2) de las 2 últimas semanas contra la de hace 4 semanas (o contra las 2 primeras desde el día 0, en "desde el día 0"), en %.
@@ -474,6 +476,8 @@ Reglas fijas, sin internet. En Hoy se ve la primera que aplique; en Progreso, to
 8. Un ejercicio sin mejorar en 3 sesiones seguidas: "Press de pecho lleva 3 sesiones igual: prueba +1 repetición o descansa más entre series".
 9. Más de 8 semanas desde la última prueba de fuerza: "Repite la prueba de fuerza".
 10. El veredicto de 5.9 cuando es ⚠️ o 🔸.
+
+Cómo quedó construido (fase 4): la 5 sale a partir del miércoles; la 6 mira los últimos 7 días; la 8 cuenta como mejora subir la mejor serie o el total de la sesión (reps, segundos o volumen); la 9 también avisa si nunca la hiciste; en Hoy no se repite la de la copia, que ya tiene su aviso.
 
 ### 5.12 Turno de rutinas y series por músculo (v1.1)
 
@@ -618,7 +622,7 @@ Unos 100 alimentos comunes en Medellín, de tienda, supermercado y carnicería. 
 3. Pestaña Comida: bloques, comidas guardadas, día tipo, copiar de ayer y añadido rápido (4.6).
 4. Objetivos de calorías y macros (5.7), y el resumen en Hoy.
 
-**Fase 4 · Progreso** (antes fase 2)
+**Fase 4 · Progreso** (antes fase 2) ✅ terminada
 1. Pantalla Progreso: periodos, cifras, peso corporal, por ejercicio y medidas.
 2. Tu recomposición: veredicto (5.9), cuerpo (5.6), índice de fuerza (5.10) y "desde el día 0".
 3. Pautas (5.11) en Progreso y la pauta del día en Hoy.
