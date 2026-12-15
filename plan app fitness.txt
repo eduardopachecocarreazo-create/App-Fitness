@@ -610,6 +610,8 @@ Unos 100 alimentos comunes en Medellín, de tienda, supermercado y carnicería. 
 - **Verduras:** tomate, cebolla, zanahoria, lechuga, repollo, ahuyama, brócoli y habichuela.
 - **Despensa:** atún en lata (en agua y en aceite), sardinas, aceite, panela, azúcar, chocolate de mesa, café, mantequilla de maní y salchicha.
 - **Platos típicos, como recetas que puedes editar:** bandeja paisa, calentado, sancocho, arroz con pollo, mazamorra con leche y panela, y chocolate en leche.
+- **Sopas (añadidas el 15-12-2026, a pedido del usuario):** sancocho de pollo y de res, mondongo antioqueño, ajiaco, caldo de costilla, caldo de pollo, changua, crema de ahuyama y sopas de verduras, arroz, pasta, lentejas y plátano verde. Cada receta es 1 plato hondo (≈ 350–400 ml); el agua no suma. Llevan la etiqueta "sopa", así que buscar "sopa" las muestra todas. Para ellas se añadieron costilla de res, mondongo, tocino y crema de leche.
+- **Porciones por unidad (15-12-2026):** fresa, uva, mora, tajada de papaya y de maduro, champiñón, hoja de lechuga, arbolito de brócoli, cebolla y aguacate enteros, y cucharadas que faltaban.
 - **Productos de marca** (de supermercado): no se precargan. Se crean una vez desde la tabla nutricional de la etiqueta, que suele traer los valores por 100 g.
 
 ---

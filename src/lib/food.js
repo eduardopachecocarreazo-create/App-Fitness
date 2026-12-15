@@ -60,6 +60,13 @@ export function normalizeFood(parsed) {
 
 // Búsqueda sin tildes ni mayúsculas: "frijol" encuentra "Fríjol".
 export const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+// ¿Encaja un alimento o receta con la búsqueda? Todas las palabras deben estar en el
+// nombre, la marca o las etiquetas ("sopa" encuentra el sancocho).
+export function matchesSearch(x, q) {
+  const words = norm(String(q || '').trim()).split(/\s+/).filter(Boolean);
+  const hay = norm(`${x.name} ${x.brand || ''} ${x.tags || ''}`);
+  return words.every((w) => hay.includes(w));
+}
 
 export const foodById = (food, id) => food.foods.find((f) => f.id === id);
 export const recipeById = (food, id) => food.recipes.find((r) => r.id === id);

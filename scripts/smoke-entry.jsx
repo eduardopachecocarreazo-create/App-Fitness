@@ -286,7 +286,7 @@ ok(B.bodyStats(normalizeData({})).missing.length === 4, 'sin perfil: dice qué f
 
 console.log('Comida: alimentos precargados');
 let fd = F.normalizeFood({});
-ok(fd.foods.length >= 100 && fd.recipes.length === 6, `${fd.foods.length} alimentos y ${fd.recipes.length} recetas precargados`);
+ok(fd.foods.length >= 100 && fd.recipes.length === 18, `${fd.foods.length} alimentos y ${fd.recipes.length} recetas precargados`);
 ok(new Set(fd.foods.map((x) => x.id)).size === fd.foods.length && new Set(fd.recipes.map((x) => x.id)).size === fd.recipes.length, 'ids sin repetir');
 const badMacros = fd.foods.filter((x) => {
   const est = x.protein * 4 + x.carbs * 4 + x.fat * 9;
@@ -298,6 +298,20 @@ ok(fd.recipes.every((r) => r.items.length && r.items.every((it) => F.foodById(fd
 ok(JSON.stringify(F.normalizeFood(JSON.parse(JSON.stringify(fd)))) === JSON.stringify(fd), 'normalizar dos veces no cambia nada');
 const pech = F.foodById(fd, 'fd_pechuga_cruda');
 ok(F.foodValues(pech, 150).kcal === 180 && F.foodValues(pech, 150).protein === 33.8, 'pechuga cruda 150 g: 180 kcal y 33,8 g de proteína');
+
+console.log('Comida: sopas');
+{
+  const sopas = fd.recipes.filter((r) => F.matchesSearch(r, 'sopa'));
+  const names = sopas.map((r) => r.name);
+  ok(['Sancocho de pollo', 'Sancocho de res', 'Mondongo antioqueño', 'Ajiaco', 'Sopa de verduras', 'Crema de ahuyama', 'Changua'].every((n) => names.includes(n)),
+    `"sopa" encuentra ${sopas.length} sopas, también sancocho, mondongo y ajiaco`);
+  ok(fd.recipes.every((r) => r.items.every((it) => F.foodById(fd, it.foodId))), 'todas las recetas usan alimentos que existen');
+  const kc = sopas.map((r) => [r.name, F.recipeValues(fd, r, 1).kcal]);
+  console.log('       ' + kc.map(([n, k]) => `${n} ${k}`).join(' · '));
+  // El sancocho es el almuerzo completo (presa, papa, yuca, plátano y mazorca): hasta ~800.
+  ok(kc.every(([, k]) => k >= 100 && k <= 800), 'cada plato de sopa entre 100 y 800 kcal');
+  ok(F.matchesSearch({ name: 'Fríjol cargamanto' }, 'frijol') && !F.matchesSearch({ name: 'Arroz' }, 'sopa'), 'buscar sin tildes y sin falsos positivos');
+}
 
 console.log('Comida: porciones por unidad');
 {

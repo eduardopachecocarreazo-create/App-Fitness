@@ -1,4 +1,4 @@
-const CACHE_NAME = 'app-fitness-2026-12-15-097c010e';
+const CACHE_NAME = 'app-fitness-2026-12-15-ce1f29b9';
 
 // Solo se borran las cachés viejas de ESTA app (prefijo 'app-fitness-'). Mis Finanzas
 // vive en el mismo dominio de GitHub Pages con sus propias cachés: no hay que tocarlas.

@@ -9,7 +9,7 @@ import {
 } from '../ui/kit';
 import { fmtNum, round } from '../lib/data';
 import {
-  SLOTS, slotLabel, norm, foodById, recipeById, foodValues, recipeValues, recipeTotals, recentItems, frequentItems,
+  SLOTS, slotLabel, norm, matchesSearch, foodById, recipeById, foodValues, recipeValues, recipeTotals, recentItems, frequentItems,
   lastAmount, pickPortion, addItems, updateEntry, removeEntry, applyMeal, mealValues, templateValues, saveFood, saveRecipe,
   deleteMeal, deleteTemplate, itemValues,
 } from '../lib/food';
@@ -189,8 +189,7 @@ export function AddFoodSheet({ open, date, slot, onClose }) {
   const term = norm(q.trim());
   const results = useMemo(() => {
     if (!term && !all) return [];
-    const words = term.split(/\s+/).filter(Boolean);
-    const match = (x) => words.every((w) => norm(`${x.name} ${x.brand || ''}`).includes(w));
+    const match = (x) => matchesSearch(x, term);
     const fs = food.foods.filter((x) => !x.archived && match(x)).map((x) => ({ key: 'f:' + x.id, foodId: x.id, name: x.name, note: x.brand || null, kcal: x.kcal, unit: x.unit }));
     const rs = food.recipes.filter((x) => !x.archived && match(x)).map((x) => ({ key: 'r:' + x.id, recipeId: x.id, name: x.name, note: 'Receta', kcal: recipeValues(food, x, 1).kcal }));
     return [...rs, ...fs].sort((a, b) => a.name.localeCompare(b.name, 'es')).slice(0, all && !term ? 400 : 60);
@@ -334,7 +333,7 @@ function FoodPickerSheet({ open, onClose, onPick }) {
   const [q, setQ] = useState('');
   useEffect(() => { if (open) setQ(''); }, [open]);
   const words = norm(q.trim()).split(/\s+/).filter(Boolean);
-  const list = food.foods.filter((x) => !x.archived && words.every((w) => norm(`${x.name} ${x.brand || ''}`).includes(w)))
+  const list = food.foods.filter((x) => !x.archived && matchesSearch(x, q))
     .sort((a, b) => a.name.localeCompare(b.name, 'es')).slice(0, words.length ? 60 : 400);
   return (
     <Sheet open={open} onClose={onClose} title="Añadir ingrediente" z={90}>
@@ -424,8 +423,7 @@ export function FoodsSheet({ open, onClose }) {
   const [editFood, setEditFood] = useState(undefined);     // undefined = cerrado, null = nuevo
   const [editRecipe, setEditRecipe] = useState(undefined);
   const [confirm, setConfirm] = useState(null);           // { kind, item }
-  const words = norm(q.trim()).split(/\s+/).filter(Boolean);
-  const match = (x) => words.every((w) => norm(`${x.name} ${x.brand || ''}`).includes(w));
+  const match = (x) => matchesSearch(x, q);
   const byName = (a, b) => a.name.localeCompare(b.name, 'es');
   return (
     <>

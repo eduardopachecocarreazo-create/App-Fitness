@@ -20,6 +20,9 @@ const RAW = [
   ['chorizo', 'Chorizo antioqueño', 330, 16, 3, 28, [['1 chorizo', 70]]],
   ['morcilla', 'Morcilla', 260, 10, 18, 16, [['1 porción', 80]]],
   ['higado_res', 'Hígado de res, crudo', 135, 20.4, 3.9, 3.6, [['1 porción', 120]]],
+  ['costilla_res', 'Costilla de res, cruda', 290, 17, 0, 24.5, [['1 porción', 150], LB]],
+  ['mondongo', 'Mondongo (callo de res), crudo', 85, 12, 0, 3.7, [['1 porción', 120], LB]],
+  ['tocino', 'Tocino de cerdo, crudo', 518, 9.3, 0, 53, [['1 tajada', 20]]],
   ['tilapia', 'Mojarra o tilapia, cruda', 96, 20, 0, 1.7, [['1 filete', 150]]],
   ['atun_agua', 'Atún en lata, en agua (escurrido)', 116, 25.5, 0, 0.8, [['1 lata escurrida', 120]]],
   ['atun_aceite', 'Atún en lata, en aceite (escurrido)', 198, 29, 0, 8.2, [['1 lata escurrida', 120]]],
@@ -39,6 +42,7 @@ const RAW = [
   ['kumis', 'Kumis', 80, 3, 11, 2.5, [['1 vaso', 200]]],
   ['yogur_griego', 'Yogur griego natural', 97, 9, 4, 5, [['1 vaso', 150]]],
   ['yogur_dulce', 'Yogur con dulce', 85, 3, 13, 2.5, [['1 vaso', 200]]],
+  ['crema_leche', 'Crema de leche', 340, 2.8, 2.7, 36, [['1 cucharada', 15]]],
   ['mantequilla', 'Mantequilla', 717, 0.9, 0.1, 81, [['1 cucharadita', 5], ['1 cucharada', 14]]],
   // Granos, harinas y panes
   ['arroz_cocido', 'Arroz blanco, cocido', 130, 2.7, 28, 0.3, [['1 porción', 150], ['1 taza', 160], ['1 cucharada', 15]]],
@@ -126,16 +130,32 @@ export const SEED_FOODS = RAW.map(([id, name, kcal, protein, carbs, fat, portion
   portions: portions.map(([label, g]) => ({ label, g })), custom: false, archived: false,
 }));
 
-// Platos típicos como recetas que puedes editar: [id, nombre, porciones, [[alimento, g]]]
+// Platos típicos como recetas que puedes editar: [id, nombre, porciones, [[alimento, g]], etiquetas]
+// Las etiquetas también cuentan al buscar: "sopa" encuentra el sancocho o el mondongo.
+// Las sopas son 1 plato hondo (≈ 350–400 ml); el agua y el caldo no suman calorías.
+const SOPA = 'sopa caldo';
 const RAW_RECIPES = [
   ['bandeja_paisa', 'Bandeja paisa', 1, [['arroz_cocido', 150], ['frijol', 150], ['molida_res', 100], ['chicharron', 60], ['chorizo', 70], ['huevo', 50], ['tajadas', 80], ['arepa_blanca', 60], ['aguacate', 50]]],
   ['calentado', 'Calentado con huevo y arepa', 1, [['arroz_cocido', 150], ['frijol', 150], ['huevo', 50], ['arepa_blanca', 60], ['aceite', 5]]],
-  ['sancocho', 'Sancocho de pollo', 1, [['muslo_pollo', 150], ['papa_cocida', 150], ['yuca_cocida', 100], ['platano_verde', 80], ['mazorca', 75]]],
+  ['sancocho', 'Sancocho de pollo', 1, [['muslo_pollo', 150], ['papa_cocida', 150], ['yuca_cocida', 100], ['platano_verde', 80], ['mazorca', 75]], SOPA],
   ['arroz_pollo', 'Arroz con pollo', 1, [['arroz_cocido', 200], ['pechuga_plancha', 80], ['arveja', 30], ['zanahoria', 30], ['aceite', 10]]],
   ['mazamorra_panela', 'Mazamorra con leche y panela', 1, [['mazamorra', 200], ['leche_entera', 100], ['panela', 20]]],
   ['chocolate_leche', 'Chocolate en leche', 1, [['chocolate_mesa', 25], ['leche_entera', 250]]],
+  // Sopas
+  ['sancocho_res', 'Sancocho de res', 1, [['costilla_res', 100], ['papa_cocida', 120], ['yuca_cocida', 80], ['platano_verde', 80], ['mazorca', 75]], SOPA],
+  ['mondongo', 'Mondongo antioqueño', 1, [['mondongo', 120], ['lomo_cerdo', 40], ['chorizo', 30], ['papa_cocida', 100], ['yuca_cocida', 50], ['zanahoria', 20], ['arveja', 20], ['cebolla', 15], ['aceite', 5]], SOPA],
+  ['ajiaco', 'Ajiaco', 1, [['pechuga_cruda', 100], ['papa_cocida', 120], ['papa_criolla', 100], ['mazorca', 75], ['crema_leche', 15]], SOPA],
+  ['caldo_costilla', 'Caldo de costilla', 1, [['costilla_res', 100], ['papa_cocida', 150], ['cebolla', 15]], SOPA],
+  ['caldo_pollo', 'Caldo de pollo', 1, [['muslo_pollo', 100], ['papa_cocida', 100], ['cebolla', 15]], SOPA],
+  ['sopa_verduras', 'Sopa de verduras', 1, [['papa_cocida', 80], ['zanahoria', 30], ['ahuyama', 40], ['habichuela', 20], ['arveja', 20], ['repollo', 20], ['cebolla', 15], ['aceite', 3]], SOPA],
+  ['sopa_arroz', 'Sopa de arroz', 1, [['arroz_cocido', 60], ['papa_cocida', 60], ['zanahoria', 20], ['arveja', 15], ['cebolla', 15], ['aceite', 3]], SOPA],
+  ['sopa_pasta', 'Sopa de pasta (fideos o conchitas)', 1, [['pasta_cocida', 80], ['papa_cocida', 50], ['zanahoria', 20], ['cebolla', 15], ['aceite', 3]], SOPA],
+  ['sopa_lentejas', 'Sopa de lentejas', 1, [['lentejas', 150], ['papa_cocida', 50], ['zanahoria', 20], ['cebolla', 15], ['aceite', 5]], SOPA],
+  ['sopa_platano', 'Sopa de plátano verde', 1, [['platano_verde', 100], ['papa_cocida', 50], ['tomate', 20], ['cebolla', 15], ['aceite', 5]], SOPA],
+  ['crema_ahuyama', 'Crema de ahuyama', 1, [['ahuyama', 250], ['leche_entera', 60], ['cebolla', 20], ['mantequilla', 5]], 'sopa crema'],
+  ['changua', 'Changua', 1, [['leche_entera', 250], ['huevo', 50], ['cebolla', 10]], SOPA],
 ];
 
-export const SEED_RECIPES = RAW_RECIPES.map(([id, name, servings, items]) => ({
-  id: 'rc_' + id, name, servings, items: items.map(([f, g]) => ({ foodId: 'fd_' + f, g })), custom: false, archived: false,
+export const SEED_RECIPES = RAW_RECIPES.map(([id, name, servings, items, tags]) => ({
+  id: 'rc_' + id, name, servings, tags: tags || '', items: items.map(([f, g]) => ({ foodId: 'fd_' + f, g })), custom: false, archived: false,
 }));
