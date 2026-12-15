@@ -1,0 +1,161 @@
+// Pestaña "Ajustes": modo de registro, descanso, estilo, ejercicios, rutinas y datos.
+// Plan, sección 4.5.
+
+import React, { useRef, useState } from 'react';
+import { ChevronRight, Plus, Download, Upload, RefreshCw, Check } from 'lucide-react';
+import { useTheme, ACCENTS } from '../ui/theme';
+import { useApp, H1, H2, Btn, Card, Row, Muted, Label, Segmented, Chips, ConfirmSheet } from '../ui/kit';
+import { ExercisesSheet, RoutineEditorSheet } from './sheets';
+import { fmtDateLong, fmtSec, todayISO, plural } from '../lib/data';
+import { exportFullBackup, readFullBackupFile, exportSetsCSV, exportBodyweightCSV, exportMeasurementsCSV } from '../lib/backup';
+
+const APP_VERSION = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : 'dev';
+
+export default function Ajustes() {
+  const t = useTheme();
+  const { data, setData, toast } = useApp();
+  const s = data.settings;
+  const setSetting = (patch) => setData((d) => ({ ...d, settings: { ...d.settings, ...patch } }));
+  const [exOpen, setExOpen] = useState(false);
+  const [routine, setRoutine] = useState(undefined); // undefined = cerrado, null = nueva
+  const [imported, setImported] = useState(null);
+  const [updating, setUpdating] = useState('');
+  const fileRef = useRef(null);
+
+  const doBackup = () => {
+    exportFullBackup(data);
+    setSetting({ lastBackupDate: todayISO() });
+    toast('Copia descargada. Guárdala en Archivos o iCloud Drive.');
+  };
+  const onFile = async (e) => {
+    const file = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      setImported(await readFullBackupFile(file));
+    } catch (err) {
+      toast(err.message || 'No se pudo leer la copia');
+    }
+  };
+  const csv = (fn, what) => {
+    const n = fn(data);
+    toast(n ? `${what}: ${n} filas exportadas` : `${what}: no hay datos todavía`);
+  };
+
+  // Igual que en Mis Finanzas, pero tocando SOLO las cachés y el service worker de esta app.
+  const forceUpdate = async () => {
+    setUpdating('Buscando…');
+    try {
+      if ('caches' in window) {
+        const keys = await caches.keys();
+        await Promise.all(keys.filter((k) => k.startsWith('app-fitness-')).map((k) => caches.delete(k)));
+      }
+      if ('serviceWorker' in navigator) {
+        const myScope = new URL('./', window.location.href).href;
+        const regs = await navigator.serviceWorker.getRegistrations();
+        await Promise.all(regs.filter((r) => r.scope === myScope).map((r) => r.unregister()));
+      }
+      await Promise.all(['./', './index.html', './bundle.js', './sw.js', './manifest.json']
+        .map((u) => fetch(u, { cache: 'reload' }).catch(() => {})));
+    } catch (e) { /* sin conexión: se recarga igual */ }
+    setUpdating('Actualizando…');
+    setTimeout(() => window.location.reload(), 400);
+  };
+
+  return (
+    <main style={{ padding: '0 16px', display: 'flex', flexDirection: 'column', gap: 14 }}>
+      <H1>Ajustes</H1>
+
+      <Card style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+        <H2>Entreno</H2>
+        <div>
+          <Label>Modo de registro</Label>
+          <Segmented label="Modo de registro" value={s.logMode} onChange={(v) => setSetting({ logMode: v })}
+            options={[{ value: 'list', label: 'Lista de series' }, { value: 'single', label: 'Una serie cada vez' }]} />
+          <Muted style={{ marginTop: 8, lineHeight: 1.45 }}>
+            {s.logMode === 'list'
+              ? 'Ves todas las series del ejercicio en una tabla y marcas cada una con ✓.'
+              : 'Ves solo la serie actual, en grande, con botones de − y +. Cómodo con las manos cansadas.'}
+          </Muted>
+        </div>
+        <div>
+          <Label>Descanso entre series</Label>
+          <Chips label="Descanso entre series" value={s.restSec} onChange={(v) => setSetting({ restSec: v })}
+            options={[45, 60, 90, 120, 150, 180].map((x) => ({ value: x, label: fmtSec(x) }))} />
+        </div>
+        <div>
+          <Label>Los botones de kg suben y bajan de</Label>
+          <Chips label="Paso de kg" value={s.weightStepKg} onChange={(v) => setSetting({ weightStepKg: v })}
+            options={[1, 2, 2.5, 5].map((x) => ({ value: x, label: `${String(x).replace('.', ',')} kg` }))} />
+        </div>
+      </Card>
+
+      <Card style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <H2>Estilo</H2>
+        <div style={{ fontSize: 15 }}>A · Familia Mis Finanzas</div>
+        <div>
+          <Label>Color de acento</Label>
+          <div role="radiogroup" aria-label="Color de acento" style={{ display: 'flex', gap: 10 }}>
+            {Object.entries(ACCENTS).map(([key, a]) => {
+              const active = s.accent === key;
+              return (
+                <button key={key} type="button" role="radio" aria-checked={active} aria-label={a.label} onClick={() => setSetting({ accent: key })}
+                  style={{ width: 44, height: 44, borderRadius: 22, border: active ? `2px solid ${t.text}` : `2px solid ${t.surface}`,
+                    background: a.accent, boxShadow: `0 0 0 1px ${t.border}`, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', color: t.accentText }}>
+                  {active ? <Check size={18} aria-hidden="true" /> : null}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+        <Muted>Los estilos B (blanco y menta) y C (póster de gym) llegan en la fase 3.</Muted>
+      </Card>
+
+      <Card style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+        <H2 style={{ marginBottom: 6 }}>Ejercicios y rutinas</H2>
+        <button type="button" onClick={() => setExOpen(true)}
+          style={{ minHeight: 48, display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: 'transparent', border: 'none', color: t.text, fontSize: 15, padding: '8px 0' }}>
+          <span>Ejercicios <span style={{ color: t.muted }}>({data.exercises.filter((e) => !e.archived).length})</span></span>
+          <ChevronRight size={18} color={t.muted} aria-hidden="true" />
+        </button>
+        {data.routines.map((r) => (
+          <button key={r.id} type="button" onClick={() => setRoutine(r)}
+            style={{ minHeight: 48, display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: 'transparent', border: 'none', borderTop: `1px solid ${t.surfaceAlt}`, color: t.text, fontSize: 15, padding: '8px 0', textAlign: 'left' }}>
+            <span>{r.name} <span style={{ color: t.muted }}>· {plural(r.items.length, 'ejercicio', 'ejercicios')}</span></span>
+            <ChevronRight size={18} color={t.muted} aria-hidden="true" />
+          </button>
+        ))}
+        <Btn variant="dashed" full icon={Plus} onClick={() => setRoutine(null)} style={{ marginTop: 8 }}>Nueva rutina</Btn>
+      </Card>
+
+      <Card style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <H2>Tus datos</H2>
+        <Muted style={{ lineHeight: 1.45 }}>
+          Se guardan solo en este iPhone. Haz una copia de vez en cuando y guárdala en Archivos o iCloud Drive.
+          Si borras el icono de la app de la pantalla de inicio, se pueden borrar sus datos.
+        </Muted>
+        <div style={{ fontSize: 14 }}>{s.lastBackupDate ? `Última copia: ${fmtDateLong(s.lastBackupDate)}` : 'Aún no has hecho ninguna copia.'}</div>
+        <Btn variant="primary" full icon={Download} onClick={doBackup}>Exportar copia (JSON)</Btn>
+        <Btn full icon={Upload} onClick={() => fileRef.current && fileRef.current.click()}>Importar copia</Btn>
+        <input ref={fileRef} type="file" accept="application/json,.json" onChange={onFile} style={{ display: 'none' }} aria-hidden="true" tabIndex={-1} />
+        <Label>Exportar a CSV (para Excel o Google Sheets)</Label>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8 }}>
+          <Btn onClick={() => csv(exportSetsCSV, 'Series')}>Series</Btn>
+          <Btn onClick={() => csv(exportBodyweightCSV, 'Peso')}>Peso</Btn>
+          <Btn onClick={() => csv(exportMeasurementsCSV, 'Medidas')}>Medidas</Btn>
+        </div>
+      </Card>
+
+      <Row style={{ padding: '0 4px 8px' }}>
+        <Muted>Versión {APP_VERSION}</Muted>
+        <Btn variant="ghost" size="sm" icon={RefreshCw} onClick={forceUpdate} disabled={!!updating}>{updating || 'Buscar actualización'}</Btn>
+      </Row>
+
+      <ExercisesSheet open={exOpen} onClose={() => setExOpen(false)} />
+      <RoutineEditorSheet open={routine !== undefined} routine={routine || null} onClose={() => setRoutine(undefined)} />
+      <ConfirmSheet open={!!imported} onClose={() => setImported(null)} danger title="Importar copia"
+        message={imported ? `La copia tiene ${imported.sessions.filter((x) => x.endedAt != null).length} entrenos, ${imported.bodyweight.length} registros de peso y ${imported.measurements.length} de medidas. Reemplazará TODOS los datos actuales de la app.` : ''}
+        confirmLabel="Reemplazar" onConfirm={() => { setData(imported); toast('Copia importada'); }} />
+    </main>
+  );
+}

@@ -1,0 +1,77 @@
+// Respaldo (JSON) y exportación a CSV. Mismo mecanismo que Mis Finanzas.
+
+import { todayISO, normalizeData } from './data';
+import { exerciseById, sessionTitle } from './workout';
+
+export function downloadFile(filename, content, mime) {
+  const blob = new Blob([content], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+export function exportFullBackup(data) {
+  const backup = { version: 1, exportedAt: new Date().toISOString(), app: 'AppFitness', data };
+  downloadFile(`fitness-backup-${todayISO()}.json`, JSON.stringify(backup, null, 2), 'application/json');
+}
+
+export function readFullBackupFile(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      try {
+        const backup = JSON.parse(e.target.result);
+        if (backup.app !== 'AppFitness') throw new Error('Este archivo no es una copia de la app de Fitness.');
+        if (!backup.data || !Array.isArray(backup.data.sessions)) throw new Error('El archivo no contiene datos válidos.');
+        resolve(normalizeData(backup.data));
+      } catch (err) {
+        reject(err instanceof SyntaxError ? new Error('El archivo está dañado o no es un JSON.') : err);
+      }
+    };
+    reader.onerror = () => reject(new Error('No se pudo leer el archivo.'));
+    reader.readAsText(file);
+  });
+}
+
+// ---------- CSV ----------
+const esc = (v) => {
+  if (v === null || v === undefined) return '';
+  const s = String(v);
+  return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+};
+const toCSV = (header, rows) => '﻿' + [header, ...rows].map((r) => r.map(esc).join(',')).join('\r\n');
+
+export function exportSetsCSV(data) {
+  const sessions = new Map(data.sessions.filter((s) => s.endedAt != null).map((s) => [s.id, s]));
+  const rows = data.sets
+    .filter((x) => x.done && sessions.has(x.sessionId))
+    .map((x) => {
+      const s = sessions.get(x.sessionId);
+      const ex = exerciseById(data, x.exerciseId);
+      return [s.date, sessionTitle(data, s), ex ? ex.name : x.exerciseId, ex ? ex.kind : '', x.n, x.kg, x.reps, x.sec, x.rpe, s.startedAt];
+    })
+    .sort((a, b) => a[9] - b[9] || a[4] - b[4])
+    .map((r) => r.slice(0, 9));
+  downloadFile(`fitness-series-${todayISO()}.csv`,
+    toCSV(['fecha', 'entreno', 'ejercicio', 'tipo', 'serie', 'kg', 'reps', 'segundos', 'rpe'], rows), 'text/csv;charset=utf-8;');
+  return rows.length;
+}
+
+export function exportBodyweightCSV(data) {
+  const rows = [...data.bodyweight].sort((a, b) => a.date.localeCompare(b.date)).map((b) => [b.date, b.kg]);
+  downloadFile(`fitness-peso-${todayISO()}.csv`, toCSV(['fecha', 'kg'], rows), 'text/csv;charset=utf-8;');
+  return rows.length;
+}
+
+export function exportMeasurementsCSV(data) {
+  const rows = [...data.measurements].sort((a, b) => a.date.localeCompare(b.date))
+    .map((m) => [m.date, m.waist, m.chest, m.arm, m.thigh]);
+  downloadFile(`fitness-medidas-${todayISO()}.csv`,
+    toCSV(['fecha', 'cintura_cm', 'pecho_cm', 'brazo_cm', 'muslo_cm'], rows), 'text/csv;charset=utf-8;');
+  return rows.length;
+}

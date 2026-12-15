@@ -1,0 +1,20 @@
+{
+  "name": "app-fitness",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.js",
+    "watch": "esbuild src/app.jsx --bundle --loader:.js=jsx --outfile=bundle.js --watch",
+    "test": "node scripts/smoke-test.mjs",
+    "prepare": "node scripts/setup-hooks.js"
+  },
+  "dependencies": {
+    "lucide-react": "^0.383.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "esbuild": "^0.24.0"
+  }
+}

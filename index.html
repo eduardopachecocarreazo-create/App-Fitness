@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+<title>Fitness</title>
+<meta name="description" content="App personal de entrenamiento en casa: series, peso corporal, medidas y progreso." />
+
+<!-- PWA -->
+<link rel="manifest" href="manifest.json" />
+<meta name="theme-color" content="#0B0B14" />
+<link rel="icon" href="icons/icon-192.png" />
+<link rel="apple-touch-icon" href="icons/icon-192.png" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="Fitness" />
+<meta name="mobile-web-app-capable" content="yes" />
+
+<!-- Fuentes: el service worker las guarda la primera vez para que funcionen sin internet -->
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Inter:wght@400;500;600;700&display=swap" />
+
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body { margin:0; padding:0; background:#0B0B14; height:100%; overscroll-behavior-y:none; }
+  body { font-family: Inter, -apple-system, system-ui, sans-serif; -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; }
+  #root { min-height:100vh; }
+  button { font-family: inherit; cursor: pointer; -webkit-user-select: none; user-select: none; touch-action: manipulation; }
+  input, textarea, select { font-family: inherit; font-size: 16px; }
+  input::-webkit-outer-spin-button, input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+  button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible, a:focus-visible { outline: 2px solid #E6C878; outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+  #fz-boot { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; color:#8C8AA0; font-family:-apple-system,sans-serif; font-size:13px; background:#0B0B14; }
+</style>
+</head>
+<body>
+<div id="root"><div id="fz-boot">Cargando tus entrenos…</div></div>
+
+<script>
+  // Red de seguridad: si algo falla antes de que React monte, mostramos un mensaje
+  // con botón de recarga en vez de dejar la pantalla en "Cargando…" para siempre.
+  (function () {
+    let shown = false;
+    function showRecovery() {
+      if (shown) return;
+      shown = true;
+      const boot = document.getElementById('fz-boot');
+      if (!boot) return;
+      boot.innerHTML = '';
+      boot.style.flexDirection = 'column';
+      boot.style.gap = '12px';
+      boot.style.textAlign = 'center';
+      boot.style.padding = '24px';
+      const msg = document.createElement('div');
+      msg.textContent = 'Algo salió mal al cargar la app.';
+      const btn = document.createElement('button');
+      btn.textContent = 'Recargar';
+      btn.style.cssText = 'padding:10px 20px;border-radius:8px;border:none;background:#C9A44C;color:#191408;font-size:14px;font-weight:600;';
+      btn.onclick = () => window.location.reload();
+      boot.appendChild(msg);
+      boot.appendChild(btn);
+    }
+    window.addEventListener('error', showRecovery);
+    window.addEventListener('unhandledrejection', showRecovery);
+    setTimeout(() => {
+      if (document.getElementById('fz-boot')) showRecovery();
+    }, 12000);
+  })();
+</script>
+
+<script>
+  // Service worker: la app funciona sin internet una vez instalada. Cuando hay una
+  // versión nueva se activa sola y recargamos una vez, sin borrar datos.
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js').then((reg) => {
+        reg.update().catch(() => {});
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState === 'visible') reg.update().catch(() => {});
+        });
+      }).catch(() => {});
+    });
+    let reloaded = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (reloaded) return;
+      reloaded = true;
+      window.location.reload();
+    });
+  }
+
+  // --- Almacenamiento: misma interfaz async que Mis Finanzas, sobre localStorage.
+  // Prefijo propio 'fit__' para no mezclarse con Mis Finanzas ('fz__'), que vive
+  // en el mismo dominio de GitHub Pages.
+  (function () {
+    const PREFIX = 'fit__';
+    const SHARED_PREFIX = 'fit_shared__';
+    function keyFor(key, shared) {
+      return (shared ? SHARED_PREFIX : PREFIX) + key;
+    }
+    window.storage = {
+      async get(key, shared) {
+        const raw = localStorage.getItem(keyFor(key, shared));
+        if (raw === null || raw === undefined) return null;
+        return { key, value: raw, shared: !!shared };
+      },
+      async set(key, value, shared) {
+        localStorage.setItem(keyFor(key, shared), value);
+        return { key, value, shared: !!shared };
+      },
+      async delete(key, shared) {
+        const existed = localStorage.getItem(keyFor(key, shared)) !== null;
+        localStorage.removeItem(keyFor(key, shared));
+        return { key, deleted: existed, shared: !!shared };
+      },
+      async list(prefix, shared) {
+        const base = shared ? SHARED_PREFIX : PREFIX;
+        const p = keyFor(prefix || '', shared);
+        const keys = Object.keys(localStorage)
+          .filter(k => k.startsWith(p))
+          .map(k => k.slice(base.length));
+        return { keys, prefix: prefix || undefined, shared: !!shared };
+      }
+    };
+  })();
+</script>
+
+<script src="./bundle.js"></script>
+</body>
+</html>

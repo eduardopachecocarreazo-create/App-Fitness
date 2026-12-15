@@ -1,0 +1,365 @@
+# Plan de Trabajo — App Fitness PWA v1.0
+
+## Documento técnico para programar la app
+
+**Proyecto:** App Fitness, una PWA personal para registrar entrenos en casa, peso corporal y medidas, y ver el progreso.
+**Estado actual:** Planificación terminada. La carpeta del proyecto está vacía. Hay maquetas de diseño aprobadas (ver "Referencias").
+**Objetivo:** Una app propia, rápida de usar entre series, que funcione sin internet y muestre el progreso con gráficos, récords y comparativas.
+**Stack:** El mismo que Mis Finanzas: React 18 + Recharts + lucide-react, compilado con esbuild a `bundle.js`. PWA con Service Worker, publicada en GitHub Pages e instalada en la pantalla de inicio del iPhone.
+**Fecha del plan:** 15 dic 2026
+
+---
+
+## 1. Decisiones tomadas
+
+- **Dónde se entrena:** en casa (ejercicios con el propio peso, con mancuernas y por tiempo).
+- **Dispositivo:** iPhone, con la app instalada en la pantalla de inicio.
+- **Qué se registra:** ejercicio, series, repeticiones, kg o segundos. Opcionales: esfuerzo (RPE) y notas por serie. Por sesión: cómo te sentiste (1 a 5) y notas. Peso corporal diario. Medidas cada 2 a 4 semanas.
+- **Fotos de progreso:** NO van en la app. Se guardan en la galería del iPhone. (localStorage no tiene espacio para fotos.)
+- **Dónde se guardan los datos:** igual que Mis Finanzas: en el propio móvil (localStorage), funciona sin internet, con respaldo manual en JSON y exportación a CSV.
+- **Modo de registro:** los DOS desde la primera versión, elegibles en Ajustes:
+  - "Lista de series": tabla con todas las series del ejercicio (maqueta A/B).
+  - "Una serie cada vez": botones grandes de + y − y botón "Serie hecha" (maqueta C).
+- **Estilos:** tres (A, B y C), elegibles en Ajustes. Se empieza con A por defecto; B y C se añaden después de la primera versión.
+- **Rutinas:** se puede entrenar con rutinas guardadas Y en modo libre. Todavía no hay un plan de entreno fijo, así que la app da prioridad al entreno libre y permite guardar un entreno libre como rutina.
+
+---
+
+## 2. Base técnica: qué se reutiliza de Mis Finanzas
+
+Copiar desde `D:\PROGRAMAS\Programadores\finanzas-app`:
+
+- `scripts/build.js`: compila con esbuild y pone la versión en `sw.js`.
+- `scripts/setup-hooks.js` y `.githooks/pre-commit`: recompilan `bundle.js` en cada commit.
+- `sw.js`: caché de la app para abrir sin internet (con el cambio 2.1).
+- `index.html`: el script de rescate ("Algo salió mal al cargar la app") y el registro del Service Worker con recarga al actualizar.
+- El shim `window.storage` sobre localStorage (con el cambio 2.2).
+- De `src/app.jsx`: `exportFullBackup`, `readFullBackupFile`, la exportación a CSV, `todayISO`, `uid`, y el guardado forzado al salir (`visibilitychange` y `pagehide`).
+- `manifest.json` (con nombre, colores e iconos propios).
+
+### 2.1 Cambio obligatorio en sw.js: borrar solo las cachés propias
+
+Las dos apps estarán en el mismo dominio de GitHub Pages. El `sw.js` de Mis Finanzas, al activar una versión nueva, borra TODAS las cachés que no se llamen como la suya. Si la app de fitness hace lo mismo, cada actualización de una borra la caché de la otra, y esa deja de abrir sin internet hasta que la abras con conexión.
+
+```javascript
+const CACHE_PREFIX = 'app-fitness-';
+const CACHE_NAME = CACHE_PREFIX + 'VERSION';   // build.js reemplaza esto
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches.keys().then((names) =>
+      Promise.all(names
+        .filter((n) => n.startsWith(CACHE_PREFIX) && n !== CACHE_NAME)
+        .map((n) => caches.delete(n)))
+    )
+  );
+  self.clients.claim();
+});
+```
+
+Hacer el mismo cambio en `finanzas-app/sw.js` (prefijo `mis-finanzas-`), y ajustar la expresión regular de `build.js` en las dos apps.
+
+### 2.2 Cambio obligatorio: nombres de almacenamiento propios
+
+- Prefijo del shim: `fit__` (en finanzas es `fz__`).
+- Clave de datos: `fitness_data_v1`.
+- Cualquier otra clave suelta (como `fz_balance_hidden`) usa el prefijo `fit_`.
+
+### 2.3 Respaldo
+
+- Exportar respaldo completo (JSON) e importarlo, con confirmación antes de sobrescribir. Marca de archivo: `app: 'AppFitness'`.
+- Exportar a CSV: tres archivos (series, peso corporal, medidas), una fila por registro.
+- **Aviso de respaldo:** si pasan más de 7 días desde `lastBackupDate`, mostrar un aviso en "Hoy" con botón "Hacer copia ahora". (Mis Finanzas solo muestra la fecha; aquí se avisa.)
+- Recordatorio en Ajustes: borrar el icono de la app en el iPhone puede borrar sus datos.
+
+### 2.4 Espacio
+
+Una serie ocupa unos 120 bytes. Con 4 entrenos por semana son unos 0,5 MB al año. El límite de localStorage es de unos 5 MB: caben varios años.
+
+---
+
+## 3. Estructura de datos
+
+Un único objeto `data`, guardado entero bajo `fitness_data_v1`, igual que en Mis Finanzas. Las series van en una lista plana (una fila por serie) para que los gráficos y el CSV sean simples.
+
+```javascript
+{
+  version: 1,
+
+  exercises: [
+    {
+      id: string,
+      name: string,                 // 'Flexiones'
+      kind: 'reps' | 'weight_reps' | 'time',
+      group: string,                // 'Piernas' | 'Empuje' | 'Tirón' | 'Core' | 'Cuerpo completo'
+      custom: boolean,              // false = precargado, true = creado por ti
+      archived: boolean             // oculto pero conserva su historial
+    }
+  ],
+
+  routines: [
+    {
+      id: string,
+      name: string,                 // 'Rutina A · Tren inferior'
+      items: [
+        { exerciseId: string, sets: number, targetReps: number|null, targetKg: number|null, targetSec: number|null }
+      ],
+      createdAt: number
+    }
+  ],
+
+  sessions: [
+    {
+      id: string,
+      date: string,                 // 'YYYY-MM-DD' en hora local (todayISO), nunca toISOString
+      startedAt: number,            // Date.now()
+      endedAt: number|null,         // null = entreno en curso
+      routineId: string|null,       // null = entreno libre
+      routineName: string,          // solo si se borró la rutina: conserva su nombre en el historial
+      exerciseIds: string[],        // orden de los ejercicios en este entreno
+      current: number,              // índice del ejercicio abierto (entreno en curso)
+      restEndsAt: number|null,      // fin del descanso en marcha; sobrevive a cerrar la app
+      feeling: 1|2|3|4|5|null,
+      notes: string
+    }
+  ],
+
+  sets: [
+    {
+      id: string,
+      sessionId: string,
+      exerciseId: string,
+      n: number,                    // número de serie dentro del ejercicio: 1, 2, 3…
+      kg: number|null,              // solo 'weight_reps'
+      reps: number|null,            // 'reps' y 'weight_reps'
+      sec: number|null,             // solo 'time'
+      rpe: number|null,             // opcional, 1–10
+      done: boolean,
+      isRecord: boolean,            // fase 2: se calculará al marcarla hecha (en fase 1 siempre false)
+      target: { kg, reps, sec }|null  // objetivo copiado de la rutina; se muestra como sugerencia
+    }
+  ],
+
+  bodyweight: [
+    { date: string, kg: number }    // uno por día: si ya hay uno ese día, se sobrescribe
+  ],
+
+  measurements: [
+    { date: string, waist: number|null, chest: number|null, arm: number|null, thigh: number|null }  // en cm
+  ],
+
+  settings: {
+    style: 'A' | 'B' | 'C',         // empieza en 'A'
+    accent: 'gold' | 'steel' | 'emerald' | 'rose',  // color de acento del estilo A
+    logMode: 'list' | 'single',     // lista de series o una serie cada vez
+    restSec: 90,                    // descanso por defecto
+    weightStepKg: 2,                // cuánto sugerir subir con mancuernas
+    lastBackupDate: string|null,
+    onboardingCompleted: boolean
+  }
+}
+```
+
+---
+
+## 4. Pantallas (pestañas: Hoy, Progreso, Historial, Ajustes)
+
+### 4.1 Hoy
+
+1. **Peso de hoy:** campo rápido arriba. Si ya está apuntado, muestra el valor y permite corregirlo.
+2. **Aviso de respaldo** si toca (ver 2.3).
+3. **Empezar entreno:**
+   - **Libre:** empieza vacío. Botón "+ Ejercicio" con buscador sobre la lista de ejercicios.
+   - **Repetir el último:** carga los ejercicios de la última sesión, mostrando lo que hiciste.
+   - **Tus rutinas:** lista de rutinas guardadas (vacía al principio).
+4. Si hay un entreno en curso (`endedAt` null), en vez de lo anterior muestra "Continuar entreno".
+
+### 4.2 Entreno en curso
+
+Común a los dos modos:
+- Cabecera: nombre de la rutina (o "Entreno libre"), tiempo transcurrido y botón "Terminar".
+- Progreso: "Ejercicio 2 de 5" y series hechas de las totales.
+- Por ejercicio: "Última vez: 3 × 10 con 8 kg" y la sugerencia de hoy (ver 5.3).
+- Temporizador de descanso: arranca solo al marcar una serie como hecha. Botones −15 s, +15 s y Saltar.
+- Lista "Lo que queda" con los siguientes ejercicios. Se puede cambiar el orden o saltar uno.
+- Las series se guardan al momento: si se cierra la app a mitad de entreno, al volver se continúa.
+
+**Modo "Lista de series"** (maqueta A, pantalla de entreno):
+- Una fila por serie: Serie | Anterior | Kg | Reps | ✓. Para 'time' la columna es Segundos; para 'reps' no hay columna Kg.
+- Los campos vienen rellenos con el valor sugerido (en gris) para marcar con un solo toque.
+- Botones "+ Añadir serie" y "Copiar la anterior".
+
+**Modo "Una serie cada vez"** (maqueta C, pantalla de entreno):
+- Se ve solo la serie actual, en grande.
+- Dos controles con − y +: Kg (sube o baja `weightStepKg`) y Reps (de 1 en 1). Para 'time': Segundos (de 5 en 5).
+- Botón grande "Serie hecha". Las series anteriores quedan como fichas debajo; al tocar una se puede corregir.
+
+**Al terminar:**
+- Pregunta "¿Cómo te sentiste?" (1 a 5) y notas opcionales.
+- Si fue un entreno libre: "¿Guardar como rutina?" con un nombre. Crea la rutina con los ejercicios y series que hiciste.
+- Resumen: duración, series y récords nuevos.
+
+### 4.3 Progreso
+
+- Selector de periodo: Semana | Mes | 3 meses.
+- Tres cifras: entrenos, series y récords del periodo, con la diferencia respecto al periodo anterior.
+- **Peso corporal:** media de esta semana, diferencia con hace 4 semanas, gráfico de línea con las medias de las últimas 8 semanas y botón "+ Peso de hoy".
+- **Por ejercicio:** selector de ejercicio, cifra principal (ver 5.2), gráfico de barras por semana y récords recientes.
+- **Medidas:** últimos valores, diferencia con hace 4 semanas, fecha de la próxima medición y botón "+ Medidas".
+
+### 4.4 Historial
+
+- Lista de sesiones por fecha (las más recientes arriba): fecha, rutina o "Libre", duración, series y sensación.
+- Al tocar una: el detalle de ejercicios y series, con opción de editar o borrar.
+- Pestañas o filtro para ver también el historial de peso y de medidas.
+
+### 4.5 Ajustes
+
+- Estilo: A, B o C (B y C desde la fase 3).
+- Modo de registro: Lista de series / Una serie cada vez.
+- Descanso por defecto y cuánto subir de kg.
+- Ejercicios: ver, crear, editar y archivar.
+- Rutinas: ver, crear, editar, cambiar el orden y borrar.
+- Datos: exportar respaldo (JSON), importar respaldo, exportar a CSV, y fecha del último respaldo.
+
+---
+
+## 5. Cálculos
+
+### 5.1 Peso corporal
+
+- Semana de lunes a domingo. La media semanal es la media de los días que tienen dato.
+- "Diferencia en 4 semanas" = media de esta semana − media de hace 4 semanas.
+- Si una semana no tiene datos, el gráfico deja el hueco (no inventa un valor).
+
+### 5.2 Progreso por ejercicio (según su tipo)
+
+- **'reps'** (flexiones): cifra principal = mejor serie (más repeticiones). También el total de repeticiones de la semana.
+- **'weight_reps'** (con mancuernas): cifra principal = 1RM estimado con la fórmula de Epley, kg × (1 + reps / 30). Se muestra también la mejor serie (kg × reps) y el volumen (suma de kg × reps).
+- **'time'** (plancha): cifra principal = mejor tiempo.
+- El gráfico muestra la cifra principal por semana.
+
+### 5.3 Sugerencia "hoy prueba"
+
+- Si en la última sesión del ejercicio se hicieron todas las series con las repeticiones objetivo (o, sin objetivo, las mismas repeticiones en todas):
+  - 'weight_reps': sugerir + `weightStepKg`.
+  - 'reps': sugerir +1 repetición.
+  - 'time': sugerir +5 s.
+- Si no: sugerir repetir lo mismo.
+
+### 5.4 Récords
+
+- Una serie es récord si supera la cifra principal más alta anterior de ese ejercicio.
+- Se marca `isRecord` al marcar la serie como hecha y se muestra una señal en ese momento.
+- Si se edita o se borra una serie antigua, se recalculan los récords de ese ejercicio.
+
+### 5.5 Comparativas
+
+- Semana contra la semana anterior y mes contra el mes anterior: entrenos, series, repeticiones totales y volumen.
+
+---
+
+## 6. Estilos
+
+Cada estilo es un objeto de "tokens", como el objeto `THEMES` de Mis Finanzas. Todas las pantallas leen de él, nunca colores sueltos.
+
+```javascript
+{
+  bg, surface, surfaceAlt, border, line,   // fondos y líneas
+  text, textMuted,                         // textos
+  accent, accentText,                      // color de acento y texto encima del acento
+  fontDisplay, fontBody,                   // tipografías
+  radius,                                  // esquinas
+  sections: 'cards' | 'ruled',             // tarjetas o separadas por líneas
+  heroField: boolean                       // la cifra principal va sobre un bloque de color
+}
+```
+
+**A · Familia Mis Finanzas** (por defecto, fase 1)
+- Fondo #0B0B14, superficie #14141F, superficie 2 #1B1B29, borde #2A2A3C.
+- Texto #F1EEE6, texto secundario #8C8AA0.
+- Acento #C9A44C, texto sobre acento #191408. Opciones de acento: #C9A44C, #6FA8D9, #5FB88A, #E08FA6.
+- Fraunces 600 (títulos y cifras) + Inter. Tarjetas con esquinas de 18 px. Brillo dorado en la cifra principal, como el saldo de Mis Finanzas.
+
+**B · Blanco y menta** (fase 3)
+- Fondo #FFFFFF, tinta #0B0B10, texto secundario #5E5E6A, líneas #E6E6EA.
+- Bloque de color #B8F5D0 con la cifra principal.
+- Space Grotesk 700 + Inter. Secciones separadas por líneas, botones en forma de píldora.
+
+**C · Póster de gym** (fase 3)
+- Fondo #FFFFFF, negro #111111, acento #FF4A1C (con texto negro encima), texto secundario #5C5C5C, líneas #DDDDDD.
+- Barlow Condensed 800 en mayúsculas para títulos y cifras + Inter. Bordes de 2 px negros.
+
+Reglas para los tres:
+- Botones de al menos 44 px de alto.
+- Contraste de texto de al menos 4,5:1.
+- Las barras del gráfico, incluso las antiguas, con contraste de al menos 3:1 sobre el fondo.
+
+---
+
+## 7. Ejercicios precargados
+
+| Ejercicio | Tipo | Grupo |
+|---|---|---|
+| Flexiones | reps | Empuje |
+| Flexiones inclinadas | reps | Empuje |
+| Fondos en silla | reps | Empuje |
+| Press de hombros con mancuernas | weight_reps | Empuje |
+| Press de pecho en el suelo con mancuernas | weight_reps | Empuje |
+| Remo con mancuerna | weight_reps | Tirón |
+| Curl de bíceps con mancuernas | weight_reps | Tirón |
+| Superman | reps | Tirón |
+| Sentadillas | reps | Piernas |
+| Sentadilla con salto | reps | Piernas |
+| Sentadilla goblet | weight_reps | Piernas |
+| Sentadilla búlgara | weight_reps | Piernas |
+| Zancadas | reps | Piernas |
+| Zancada lateral | weight_reps | Piernas |
+| Peso muerto rumano con mancuernas | weight_reps | Piernas |
+| Puente de glúteo | reps | Piernas |
+| Puente de glúteo a una pierna | reps | Piernas |
+| Sentadilla isométrica en pared | time | Piernas |
+| Plancha | time | Core |
+| Plancha lateral | time | Core |
+| Abdominales (crunch) | reps | Core |
+| Elevación de piernas | reps | Core |
+| Burpees | reps | Cuerpo completo |
+
+Cualquier ejercicio se puede editar, archivar o crear nuevo desde Ajustes.
+
+---
+
+## 8. Fases de trabajo
+
+**Fase 1 · Poder registrar desde el primer día** (lo primero, para empezar a entrenar con la app cuanto antes)
+1. Esqueleto copiado de Mis Finanzas con los cambios 2.1 y 2.2. Repositorio propio en GitHub y publicación en GitHub Pages.
+2. Estructura de datos, guardado y ejercicios precargados.
+3. Pantalla Hoy: peso de hoy, entreno libre, repetir el último y rutinas.
+4. Entreno en curso con los dos modos de registro y el temporizador de descanso.
+5. Terminar entreno: sensación, notas y guardar como rutina.
+6. Historial básico (ver, editar, borrar).
+7. Ajustes: modo de registro, ejercicios, rutinas y respaldo (JSON y CSV) con el aviso de 7 días.
+8. Estilo A.
+
+**Fase 2 · Ver el progreso**
+1. Pantalla Progreso: periodos, cifras, peso corporal, por ejercicio y medidas.
+2. Récords y sugerencia "hoy prueba".
+3. Comparativas semana contra semana y mes contra mes.
+
+**Fase 3 · Estilos**
+1. Estilos B y C, y el selector en Ajustes.
+2. Revisar todas las pantallas en los tres estilos.
+
+**Más adelante (ideas, no comprometidas)**
+- Recordatorio para pesarse o para hacer la copia.
+- Copia automática en Google Drive o iCloud (en Mis Finanzas también estaba pendiente).
+- Cardio (tiempo y km), sueño y alimentación.
+- Cuando haya un plan de entreno fijo, crearlo como rutinas.
+
+---
+
+## 9. Referencias
+
+- **Maquetas de diseño (A, B y C):** https://claude.ai/artifact/3KafbBBEt94e2W4nJNq83g
+  Cada estilo tiene dos pantallas: entreno en curso y progreso. Los datos que se ven son de ejemplo.
+- **App de referencia:** `D:\PROGRAMAS\Programadores\finanzas-app` (estructura, build, Service Worker, respaldo).
