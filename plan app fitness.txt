@@ -343,8 +343,15 @@ Común a los dos modos:
 
 ### 4.5 Ajustes
 
+**Cómo se organiza (15-12-2026, el usuario la veía larga y desordenada):** un menú corto por grupos, como los Ajustes del iPhone, que cabe en una pantalla. Cada fila muestra su valor actual y abre su apartado: una página con "‹ Ajustes" para volver, o la hoja que ya existía.
+- **Tú:** Perfil y punto de partida (página) · Prueba de fuerza (pregunta antes de empezar).
+- **Entreno:** Rutinas y turno (página) · Ejercicios (hoja) · Registro y descanso (página) · Máquina y mancuernas (página).
+- **Comida:** Objetivo del día (hoja) · Alimentos, recetas y comidas (hoja).
+- **App:** Apariencia (página) · Copia de seguridad (página; en rojo si pasaron más de 7 días) · Buscar actualización (con la versión).
+
+Qué hay dentro:
 - v1.1 · **Perfil y objetivos:** los datos de la bienvenida, las calorías y la proteína objetivo, y "Repetir la bienvenida".
-- Estilo: A, B o C (B y C desde la fase 5). Modo claro, oscuro o como el iPhone.
+- Estilo: D, A, B o C (D por defecto). Modo claro, oscuro o como el iPhone.
 - Modo de registro: Lista de series / Una serie cada vez.
 - Descanso por defecto y cuánto subir de kg con mancuernas.
 - v1.1 · **Equipo:** placas de la máquina (cuántas y cuánto pesa cada una: 10 de 10 lb).

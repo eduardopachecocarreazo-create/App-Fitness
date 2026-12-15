@@ -582,8 +582,21 @@ console.log('Pantallas en los estilos B, C y D');
   const dh = renderWith({ ...pgd, settings: { ...pgd.settings, style: 'D', onboardingCompleted: true } }, <Hoy openWorkout={noop} openFood={noop} onStartTest={noop} now={Date.now()} />, 'Hoy · D con anillos', pf);
   ok(dh.includes('<circle') && dh.includes('linearGradient'), 'Hoy en D: anillos con degradado');
   renderWith({ ...d, settings: { ...d.settings, style: 'D', mode: 'light' } }, <Workout sessionId={s3} onClose={noop} onFinished={noop} />, 'Entreno · D claro');
-  const aj = renderWith({ ...pgd, settings: { ...pgd.settings, style: 'B' } }, <Ajustes />, 'Ajustes: selector de estilo', pf);
+  const aj = renderWith({ ...pgd, settings: { ...pgd.settings, style: 'B' } }, <Ajustes initialPage="apariencia" />, 'Ajustes: selector de estilo', pf);
   ok(aj.includes('Blanco y menta') && aj.includes('Color del bloque'), 'Ajustes: selector de estilo y color del bloque en B');
+}
+
+console.log('Ajustes: menú por grupos');
+{
+  const menu = renderWith(pgd, <Ajustes onStartTest={noop} onRepeatOnboarding={noop} />, 'Ajustes: menú', pf);
+  ok(['Tú', 'Entreno', 'Comida', 'App'].every((g) => menu.includes(`>${g}<`)), 'cuatro grupos: Tú, Entreno, Comida y App');
+  ok(menu.includes('Rutinas y turno') && menu.includes('Buscar actualización') && menu.includes('Deportivo · Lima'), 'cada fila con su valor actual');
+  ok(!menu.includes('Exportar copia (JSON)') && !menu.includes('Lista de series</button>'), 'lo de cada apartado no se ve en el menú');
+  [['perfil', 'Tu perfil'], ['registro', 'Descanso entre series'], ['equipo', 'Número de placas'], ['rutinas', 'Turno de rutinas'],
+    ['apariencia', 'Color de acento'], ['datos', 'Exportar copia (JSON)']].forEach(([pg, txt]) => {
+    const html = renderWith(pgd, <Ajustes initialPage={pg} onStartTest={noop} />, `Ajustes › ${pg}`, pf);
+    ok(html.includes(txt) && html.includes('Ajustes</button>'), `Ajustes › ${pg}: su contenido y el botón para volver`);
+  });
 }
 
 console.log(failures ? `\n${failures} FALLO(S)` : '\nTodo correcto');
