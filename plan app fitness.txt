@@ -220,21 +220,23 @@ La comida va en su propia clave, `fitness_food_v1`. La app guarda el objeto ente
       kcal: number, protein: number, carbs: number, fat: number,   // por 100 g o 100 ml
       portions: [ { label: string, g: number } ],   // '1 arepa mediana' = 80 g · '1 libra' = 500 g
       custom: boolean,              // false = precargado (7.2), true = creado por ti
+      edited: boolean,              // precargado que corregiste: se respetan tus valores
       archived: boolean
     }
   ],
 
   recipes: [                        // un plato de varios ingredientes: tu batido, tu calentado
-    { id: string, name: string, items: [ { foodId: string, g: number } ], servings: number }
+    { id: string, name: string, items: [ { foodId: string, g: number } ], servings: number,
+      custom: boolean, edited: boolean, archived: boolean }
   ],
 
   meals: [                          // comidas guardadas: "mi desayuno de siempre"
     { id: string, name: string, slot: 'desayuno' | 'almuerzo' | 'cena' | 'snack',
-      items: [ { foodId: string|null, recipeId: string|null, g: number } ] }
+      items: [ Item ] }
   ],
 
-  dayTemplates: [                   // "día tipo": las comidas de un día normal
-    { id: string, name: string, mealIds: string[] }
+  dayTemplates: [                   // "día tipo": todo lo de un día normal, cada cosa con su bloque
+    { id: string, name: string, items: [ Item ] }   // Item + slot
   ],
 
   log: [
@@ -245,7 +247,8 @@ La comida va en su propia clave, `fitness_food_v1`. La app guarda el objeto ente
       foodId: string|null,          // null en recetas y en el añadido rápido
       recipeId: string|null,
       name: string,                 // copia del nombre
-      g: number|null,               // null en el añadido rápido
+      g: number|null,               // null en recetas y en el añadido rápido
+      servings: number|null,        // porciones, solo en recetas
       kcal: number, protein: number, carbs: number, fat: number   // copia de los valores de ese día
     }
   ],
@@ -260,6 +263,10 @@ La comida va en su propia clave, `fitness_food_v1`. La app guarda el objeto ente
 ```
 
 Cada anotación guarda una copia del nombre y de los valores: si luego corriges un alimento, los días pasados no cambian (igual que `routineName` en las sesiones).
+
+`Item` es una cosa que se puede volver a anotar: `{ foodId, recipeId, g, servings, name, kcal, protein, carbs, fat }` (lo mismo que una anotación sin id ni fecha). El día tipo guarda sus cosas directamente, con su bloque, en vez de apuntar a comidas guardadas: así se crea desde un día anotado de un toque y no se rompe si borras una comida.
+
+Los precargados no editados toman al abrir la app los valores de la versión actual: si se corrige uno en la app, la corrección llega sola. Los que editaste (`edited`) conservan tus valores.
 
 ---
 
@@ -569,7 +576,7 @@ Cualquier ejercicio se puede editar, archivar o crear nuevo desde Ajustes.
 
 ### 7.2 Alimentos precargados (v1.1)
 
-Unos 100 alimentos comunes en Medellín, de tienda, supermercado y carnicería. Valores por 100 g sacados de la **Tabla de Composición de Alimentos Colombianos del ICBF**; si falta alguno, de USDA FoodData Central. Cada alimento dice si es crudo o cocido (el arroz o la carne cambian mucho de uno a otro) y trae porciones caseras.
+Unos 100 alimentos comunes en Medellín, de tienda, supermercado y carnicería. Valores por 100 g **aproximados**, de tablas de composición de alimentos generales (las del ICBF y USDA FoodData Central como referencia), **no verificados uno por uno** contra la tabla del ICBF. La prueba automática comprueba que las calorías de cada uno cuadren con sus macros. Cada alimento dice si es crudo o cocido (el arroz o la carne cambian mucho de uno a otro) y trae porciones caseras. Si una etiqueta dice otra cosa, se corrige en la app (Ajustes → Comida) y se marca como editado.
 
 - **Carnes (carnicería):** pechuga de pollo, muslo y contramuslo, carne molida de res, posta, bola, sobrebarriga, lomo de cerdo, costilla de cerdo, chicharrón, chorizo antioqueño, morcilla e hígado. Porción "1 libra" = 500 g, como se vende en Colombia (no la libra de 453 g de la máquina).
 - **Huevos y lácteos:** huevo, clara, leche entera y deslactosada, queso campesino, quesito antioqueño, cuajada, kumis, yogur griego y mantequilla.
@@ -578,7 +585,7 @@ Unos 100 alimentos comunes en Medellín, de tienda, supermercado y carnicería. 
 - **Frutas:** banano, mango, guayaba, papaya, piña, mora, lulo, maracuyá, tomate de árbol, aguacate, mandarina y fresas.
 - **Verduras:** tomate, cebolla, zanahoria, lechuga, repollo, ahuyama, brócoli y habichuela.
 - **Despensa:** atún en lata (en agua y en aceite), sardinas, aceite, panela, azúcar, chocolate de mesa, café, mantequilla de maní y salchicha.
-- **Platos típicos, como recetas que puedes editar:** bandeja paisa, calentado, sancocho, arroz con pollo y mazamorra con panela.
+- **Platos típicos, como recetas que puedes editar:** bandeja paisa, calentado, sancocho, arroz con pollo, mazamorra con leche y panela, y chocolate en leche.
 - **Productos de marca** (de supermercado): no se precargan. Se crean una vez desde la tabla nutricional de la etiqueta, que suele traer los valores por 100 g.
 
 ---
@@ -597,7 +604,7 @@ Unos 100 alimentos comunes en Medellín, de tienda, supermercado y carnicería. 
 
 **Fase 1b · Modo claro / oscuro y botón "Buscar actualización"** ✅ terminada
 
-**Fase 2 · Perfil y entreno con máquina** (v1.1)
+**Fase 2 · Perfil y entreno con máquina** (v1.1) ✅ terminada
 1. Migración a la versión 2 (3.1).
 2. Bienvenida: perfil, objetivo, punto de partida y prueba de fuerza (4.0). Perfil editable en Ajustes.
 3. Medidas con cuello y cadera, y la ayuda de dónde medir.
@@ -605,7 +612,7 @@ Unos 100 alimentos comunes en Medellín, de tienda, supermercado y carnicería. 
 5. Progresión doble en la sugerencia "hoy prueba" (5.3) y récords (5.4).
 6. Rutinas Torso A, Pierna A, Torso B, Pierna B y la extra, y el turno con "Hoy toca" (5.12).
 
-**Fase 3 · Comida** (v1.1)
+**Fase 3 · Comida** (v1.1) ✅ terminada
 1. Clave aparte, respaldo y CSV (3.2, 2.3).
 2. Alimentos precargados (7.2), y crear alimentos y recetas.
 3. Pestaña Comida: bloques, comidas guardadas, día tipo, copiar de ayer y añadido rápido (4.6).

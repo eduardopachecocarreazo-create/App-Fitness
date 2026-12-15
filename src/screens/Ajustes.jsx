@@ -10,7 +10,10 @@ import { ProfileSheet, CycleSheet, BodyNumbers, usePlanCreator } from './perfil'
 import { fmtDateLong, fmtSec, fmtNum, todayISO, plural, ageOn } from '../lib/data';
 import { updateStack, plateKg, cycleRoutines, activeSession, strengthTests } from '../lib/workout';
 import { bodyStats, GOALS, SEXES } from '../lib/body';
-import { exportFullBackup, readFullBackupFile, exportSetsCSV, exportBodyweightCSV, exportMeasurementsCSV } from '../lib/backup';
+import { exportFullBackup, readFullBackupFile, exportSetsCSV, exportBodyweightCSV, exportMeasurementsCSV, exportFoodCSV } from '../lib/backup';
+import { FoodsSheet } from './food-sheets';
+import { TargetSheet } from './Comida';
+import { dayTargets } from '../lib/food';
 
 const APP_VERSION = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : 'dev';
 
@@ -27,10 +30,39 @@ function profileSummary(p) {
   return parts.join(' · ');
 }
 
+const rowStyle = (t, border) => ({
+  minHeight: 48, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, background: 'transparent', border: 'none',
+  borderTop: border ? `1px solid ${t.surfaceAlt}` : 'none', color: t.text, fontSize: 15, padding: '8px 0', textAlign: 'left',
+});
+
+function targetText(data, food) {
+  const tg = dayTargets(data, food);
+  if (!tg.kcal) return 'falta tu perfil o tu peso';
+  return `${fmtNum(tg.kcal, 0)} kcal${tg.manual ? ' (a mano)' : ''}${tg.protein ? ` · ${fmtNum(tg.protein, 0)} g de proteína` : ''}`;
+}
+
+function storageText(data, food) {
+  const kb = (JSON.stringify(data).length + JSON.stringify(food).length) / 1024;
+  return kb < 1024 ? `${fmtNum(kb, 0)} KB` : `${fmtNum(kb / 1024, 1)} MB`;
+}
+
+function importText({ data, food }) {
+  const days = food ? new Set(food.log.map((e) => e.date)).size : 0;
+  const parts = [
+    `${data.sessions.filter((x) => x.endedAt != null).length} entrenos`,
+    `${data.bodyweight.length} registros de peso`,
+    `${data.measurements.length} de medidas`,
+  ];
+  const what = food ? `${parts.join(', ')} y ${days} días de comida` : `${parts.join(', ')} (sin comida: la tuya se conserva)`;
+  return `La copia tiene ${what}. Reemplazará los datos actuales de la app.`;
+}
+
 export default function Ajustes({ onStartTest, onRepeatOnboarding }) {
   const t = useTheme();
-  const { data, setData, toast } = useApp();
+  const { data, setData, food, setFood, toast } = useApp();
   const s = data.settings;
+  const [foodsOpen, setFoodsOpen] = useState(false);
+  const [targetOpen, setTargetOpen] = useState(false);
   const setSetting = (patch) => setData((d) => ({ ...d, settings: { ...d.settings, ...patch } }));
   const [profileOpen, setProfileOpen] = useState(false);
   const [cycleOpen, setCycleOpen] = useState(false);
@@ -47,7 +79,7 @@ export default function Ajustes({ onStartTest, onRepeatOnboarding }) {
   const fileRef = useRef(null);
 
   const doBackup = () => {
-    exportFullBackup(data);
+    exportFullBackup(data, food);
     setSetting({ lastBackupDate: todayISO() });
     toast('Copia descargada. Guárdala en Archivos o iCloud Drive.');
   };
@@ -61,8 +93,8 @@ export default function Ajustes({ onStartTest, onRepeatOnboarding }) {
       toast(err.message || 'No se pudo leer la copia');
     }
   };
-  const csv = (fn, what) => {
-    const n = fn(data);
+  const csv = (fn, what, src = data) => {
+    const n = fn(src);
     toast(n ? `${what}: ${n} filas exportadas` : `${what}: no hay datos todavía`);
   };
 
@@ -161,6 +193,21 @@ export default function Ajustes({ onStartTest, onRepeatOnboarding }) {
         </div>
       </Card>
 
+      <Card style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+        <H2 style={{ marginBottom: 6 }}>Comida</H2>
+        <button type="button" onClick={() => setTargetOpen(true)} style={rowStyle(t, false)}>
+          <span>Objetivo <span style={{ color: t.muted }}>· {targetText(data, food)}</span></span>
+          <ChevronRight size={18} color={t.muted} aria-hidden="true" style={{ flex: 'none' }} />
+        </button>
+        <button type="button" onClick={() => setFoodsOpen(true)} style={rowStyle(t, true)}>
+          <span>Alimentos, recetas y comidas <span style={{ color: t.muted }}>({food.foods.filter((f) => !f.archived).length})</span></span>
+          <ChevronRight size={18} color={t.muted} aria-hidden="true" style={{ flex: 'none' }} />
+        </button>
+        <Muted style={{ lineHeight: 1.45, marginTop: 4 }}>
+          Los alimentos precargados traen valores aproximados de tablas de composición. Si la etiqueta del empaque dice otra cosa, corrígelo con esos datos.
+        </Muted>
+      </Card>
+
       <Card style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
         <H2>Apariencia</H2>
         <div>
@@ -229,11 +276,13 @@ export default function Ajustes({ onStartTest, onRepeatOnboarding }) {
         <Btn full icon={Upload} onClick={() => fileRef.current && fileRef.current.click()}>Importar copia</Btn>
         <input ref={fileRef} type="file" accept="application/json,.json" onChange={onFile} style={{ display: 'none' }} aria-hidden="true" tabIndex={-1} />
         <Label>Exportar a CSV (para Excel o Google Sheets)</Label>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8 }}>
           <Btn onClick={() => csv(exportSetsCSV, 'Series')}>Series</Btn>
           <Btn onClick={() => csv(exportBodyweightCSV, 'Peso')}>Peso</Btn>
           <Btn onClick={() => csv(exportMeasurementsCSV, 'Medidas')}>Medidas</Btn>
+          <Btn onClick={() => csv(exportFoodCSV, 'Comida', food)}>Comida</Btn>
         </div>
+        <Muted>Ocupan {storageText(data, food)} en el iPhone.</Muted>
       </Card>
 
       <Card style={{ display: 'flex', flexDirection: 'column', gap: 12, marginBottom: 8 }}>
@@ -250,12 +299,18 @@ export default function Ajustes({ onStartTest, onRepeatOnboarding }) {
       </Card>
 
       <ProfileSheet open={profileOpen} onClose={() => setProfileOpen(false)} />
+      <FoodsSheet open={foodsOpen} onClose={() => setFoodsOpen(false)} />
+      <TargetSheet open={targetOpen} onClose={() => setTargetOpen(false)} />
       <CycleSheet open={cycleOpen} onClose={() => setCycleOpen(false)} />
       <ExercisesSheet open={exOpen} onClose={() => setExOpen(false)} />
       <RoutineEditorSheet open={routine !== undefined} routine={routine || null} onClose={() => setRoutine(undefined)} />
       <ConfirmSheet open={!!imported} onClose={() => setImported(null)} danger title="Importar copia"
-        message={imported ? `La copia tiene ${imported.sessions.filter((x) => x.endedAt != null).length} entrenos, ${imported.bodyweight.length} registros de peso y ${imported.measurements.length} de medidas. Reemplazará TODOS los datos actuales de la app.` : ''}
-        confirmLabel="Reemplazar" onConfirm={() => { setData(imported); toast('Copia importada'); }} />
+        message={imported ? importText(imported) : ''}
+        confirmLabel="Reemplazar" onConfirm={() => {
+          setData(imported.data);
+          if (imported.food) setFood(imported.food);
+          toast('Copia importada');
+        }} />
     </main>
   );
 }

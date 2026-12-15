@@ -17,6 +17,9 @@ import Onboarding from '../src/screens/Onboarding';
 import { ProfileSheet, CycleSheet } from '../src/screens/perfil';
 import * as B from '../src/lib/body';
 import { ageOn, weekStart, addDays } from '../src/lib/data';
+import * as F from '../src/lib/food';
+import Comida, { TargetSheet } from '../src/screens/Comida';
+import { AddFoodSheet, AmountSheet, FoodEditorSheet, RecipeEditorSheet, FoodsSheet } from '../src/screens/food-sheets';
 
 let failures = 0;
 const ok = (cond, msg) => { if (cond) console.log('  ok  ', msg); else { failures++; console.log('  FALLO', msg); } };
@@ -244,18 +247,97 @@ ok(st.measures.waist === 86 && st.measures.neck === 38, 'última medida de cada 
 ok(st.whtr === 0.49 && st.bf != null && st.fatKg != null && st.leanKg != null && st.kcal != null, 'cintura/estatura, % de grasa, grasa y magro');
 ok(B.bodyStats(normalizeData({})).missing.length === 4, 'sin perfil: dice qué falta');
 
+console.log('Comida: alimentos precargados');
+let fd = F.normalizeFood({});
+ok(fd.foods.length >= 100 && fd.recipes.length === 6, `${fd.foods.length} alimentos y ${fd.recipes.length} recetas precargados`);
+ok(new Set(fd.foods.map((x) => x.id)).size === fd.foods.length && new Set(fd.recipes.map((x) => x.id)).size === fd.recipes.length, 'ids sin repetir');
+const badMacros = fd.foods.filter((x) => {
+  const est = x.protein * 4 + x.carbs * 4 + x.fat * 9;
+  return Math.abs(est - x.kcal) > Math.max(30, x.kcal * 0.2);
+});
+ok(!badMacros.length, `las calorías cuadran con los macros${badMacros.length ? ': revisar ' + badMacros.map((x) => `${x.name} (${x.kcal} vs ${Math.round(x.protein * 4 + x.carbs * 4 + x.fat * 9)})`).join(', ') : ''}`);
+ok(fd.foods.every((x) => x.portions.every((q) => q.label && q.g > 0)) && fd.foods.every((x) => x.unit === 'g' || x.unit === 'ml'), 'porciones y unidades válidas');
+ok(fd.recipes.every((r) => r.items.length && r.items.every((it) => F.foodById(fd, it.foodId))), 'las recetas usan alimentos que existen');
+ok(JSON.stringify(F.normalizeFood(JSON.parse(JSON.stringify(fd)))) === JSON.stringify(fd), 'normalizar dos veces no cambia nada');
+const pech = F.foodById(fd, 'fd_pechuga_cruda');
+ok(F.foodValues(pech, 150).kcal === 180 && F.foodValues(pech, 150).protein === 33.8, 'pechuga cruda 150 g: 180 kcal y 33,8 g de proteína');
+
+console.log('Comida: correcciones de los precargados');
+const stale = { ...fd, foods: fd.foods.map((x) => (x.id === 'fd_huevo' ? { ...x, kcal: 999, archived: true } : x)) };
+const fresh = F.normalizeFood(stale);
+ok(F.foodById(fresh, 'fd_huevo').kcal === F.foodById(fd, 'fd_huevo').kcal && F.foodById(fresh, 'fd_huevo').archived, 'sin editar: toma los valores nuevos y conserva "archivado"');
+const mine = F.saveFood(fd, { id: 'fd_huevo', kcal: 150 });
+ok(F.foodById(mine, 'fd_huevo').edited && F.foodById(F.normalizeFood(mine), 'fd_huevo').kcal === 150, 'editado por ti: se respetan tus valores');
+ok(!F.foodById(F.saveFood(fd, { id: 'fd_huevo', archived: true }), 'fd_huevo').edited, 'archivar no cuenta como editar');
+const nf = F.saveFood(fd, { id: 'fd_mio', name: 'Proteína en polvo', kcal: 380, protein: 75, carbs: 8, fat: 5, portions: [{ label: '1 scoop', g: 32 }] });
+ok(F.foodById(nf, 'fd_mio').custom && F.foodById(F.normalizeFood(nf), 'fd_mio'), 'alimento creado por ti se guarda');
+
+console.log('Comida: registro del día');
+const D1 = '2026-12-14';
+const D2 = '2026-12-15';
+fd = F.addItems(fd, D1, 'desayuno', [{ foodId: 'fd_huevo', g: 100 }, { foodId: 'fd_arepa_blanca', g: 80 }]);
+fd = F.addItems(fd, D1, 'almuerzo', [{ foodId: 'fd_pechuga_cruda', g: 150 }, { recipeId: 'rc_arroz_pollo', servings: 1 }]);
+fd = F.addItems(fd, D1, 'snack', [{ name: 'Empanada de la esquina', kcal: 250, protein: 6 }]);
+const t1 = F.dayTotals(fd, D1);
+ok(F.dayEntries(fd, D1).length === 5 && t1.kcal > 900, `5 anotaciones, ${t1.kcal} kcal`);
+ok(Math.abs(F.dayTotals(fd, D1, 'desayuno').kcal + F.dayTotals(fd, D1, 'almuerzo').kcal + 250 - t1.kcal) <= 1, 'los bloques suman el día');
+const eggEntry = F.dayEntries(fd, D1, 'desayuno')[0];
+fd = F.updateEntry(fd, eggEntry.id, { g: 150 });
+ok(F.dayEntries(fd, D1, 'desayuno')[0].kcal === Math.round(F.foodById(fd, 'fd_huevo').kcal * 1.5), 'cambiar la cantidad recalcula');
+ok(F.amountText(fd, F.dayEntries(fd, D1, 'desayuno')[0]) === '150 g' && F.amountText(fd, F.dayEntries(fd, D1, 'almuerzo')[1]) === '1 porción', 'texto de la cantidad');
+const quickE = F.dayEntries(fd, D1, 'snack')[0];
+ok(quickE.kcal === 250 && quickE.protein === 6 && quickE.carbs === 0 && F.amountText(fd, quickE) === '', 'añadido rápido');
+fd = F.copyDay(fd, D1, D2);
+ok(F.dayEntries(fd, D2).length === 5 && F.dayTotals(fd, D2).kcal === F.dayTotals(fd, D1).kcal, 'copiar el día anterior');
+ok(F.dayEntries(fd, D2, 'snack').length === 1 && F.dayEntries(fd, D2, 'snack')[0].id !== quickE.id, 'copia con ids nuevos y en su bloque');
+fd = F.removeEntry(fd, F.dayEntries(fd, D2, 'snack')[0].id);
+ok(F.dayEntries(fd, D2).length === 4, 'borrar una anotación');
+fd = F.toggleIncomplete(fd, D2);
+ok(F.isIncomplete(fd, D2) && !F.isIncomplete(F.toggleIncomplete(fd, D2), D2), 'marcar y desmarcar día incompleto');
+const dt = F.dailyTotals(fd);
+ok(dt.length === 2 && dt[0].date === D2 && dt[0].incomplete && dt[1].kcal === F.dayTotals(fd, D1).kcal, 'totales por día');
+
+console.log('Comida: comidas guardadas y días tipo');
+fd = F.saveMealFromSlot(fd, D1, 'desayuno', 'Desayuno de siempre');
+const meal = fd.meals[0];
+ok(meal.name === 'Desayuno de siempre' && meal.items.length === 2 && F.mealValues(fd, meal).kcal === F.dayTotals(fd, D1, 'desayuno').kcal, 'guardar un bloque como comida');
+const D3 = '2026-12-16';
+fd = F.applyMeal(fd, meal, D3, 'desayuno');
+ok(F.dayTotals(fd, D3, 'desayuno').kcal === F.mealValues(fd, meal).kcal, 'aplicar la comida guardada');
+fd = F.saveDayTemplate(fd, D1, 'Día normal');
+const tpl = fd.dayTemplates[0];
+fd = F.applyTemplate(fd, tpl, '2026-12-17');
+ok(F.dayEntries(fd, '2026-12-17', 'almuerzo').length === 2 && F.dayEntries(fd, '2026-12-17', 'snack').length === 1 && F.dayTotals(fd, '2026-12-17').kcal === F.templateValues(fd, tpl).kcal, 'día tipo: cada cosa a su bloque');
+ok(F.deleteMeal(fd, meal.id).meals.length === 0 && F.deleteTemplate(fd, tpl.id).dayTemplates.length === 0, 'borrar comida y día tipo');
+ok(F.recentItems(fd)[0].foodId != null || F.recentItems(fd)[0].recipeId != null, 'recientes');
+ok(F.frequentItems(fd).includes('f:fd_huevo') && F.lastAmount(fd, 'fd_huevo') === 150, 'frecuentes y última cantidad');
+const gone = { ...fd, foods: fd.foods.filter((x) => x.id !== 'fd_arepa_blanca') };
+ok(F.itemValues(gone, { foodId: 'fd_arepa_blanca', g: 80, name: 'Arepa', kcal: 170, protein: 4 }).kcal === 170, 'si borras el alimento, se usa lo anotado');
+
+console.log('Comida: objetivos');
+const fdTg = F.dayTargets(bd, fd);
+ok(fdTg.kcal === st.kcal && fdTg.protein === st.protein && !fdTg.manual, `objetivo del perfil: ${fdTg.kcal} kcal, ${fdTg.protein} g de proteína`);
+const fdManual = F.setKcalTarget(fd, 2200);
+const tgM = F.dayTargets(bd, fdManual);
+ok(tgM.kcal === 2200 && tgM.manual && Math.abs(tgM.protein * 4 + tgM.fat * 9 + tgM.carbs * 4 - 2200) < 10, 'objetivo a mano: los macros suman');
+ok(F.dayTargets(bd, F.setKcalTarget(fdManual, null)).kcal === st.kcal, 'volver al del perfil');
+ok(F.dayTargets(normalizeData({}), fd).kcal == null, 'sin perfil ni peso: sin objetivo');
+
 console.log('Pantallas');
-const renderWith = (data, el, label) => {
+const FOOD0 = F.normalizeFood({});
+const renderWith = (data, el, label, food = FOOD0) => {
   try {
     const html = renderToString(
       <ThemeContext.Provider value={makeTheme(data.settings)}>
-        <AppContext.Provider value={{ data, setData: () => {}, toast: () => {} }}>{el}</AppContext.Provider>
+        <AppContext.Provider value={{ data, setData: () => {}, food, setFood: () => {}, toast: () => {} }}>{el}</AppContext.Provider>
       </ThemeContext.Provider>,
     );
     ok(html.length > 200, `${label} (${html.length} caracteres)`);
+    return html;
   } catch (e) {
     failures++;
     console.log('  FALLO', label, '\n', e);
+    return '';
   }
 };
 const noop = () => {};
@@ -305,6 +387,26 @@ ok(mwHtml.includes('Placas') && mwHtml.includes('Hoy prueba 4 placas'), 'entreno
 renderWith({ ...mw, settings: { ...mw.settings, logMode: 'single' } }, <Workout sessionId="mw" onClose={noop} onFinished={noop} />, 'Máquina · una serie cada vez');
 renderWith(W.startStrengthTest(normalizeData({}), 'pt'), <Workout sessionId="pt" onClose={noop} onFinished={noop} />, 'Prueba de fuerza');
 renderWith(rc, <Historial openWorkout={noop} />, 'Historial con récords');
+renderWith(normalizeData({}), <Comida date={null} setDate={noop} />, 'Comida vacía y sin perfil');
+const cHtml = renderWith(bd, <Comida date={D1} setDate={noop} />, 'Comida con anotaciones y objetivo', fd);
+ok(cHtml.includes('Te quedan') || cHtml.includes('Te pasaste'), 'Comida: calorías que quedan');
+renderWith(bd, <Comida date={D2} setDate={noop} />, 'Comida: día incompleto', fd);
+renderWith(bd, <TargetSheet open onClose={noop} />, 'Objetivo de calorías', fd);
+renderWith(bd, <AddFoodSheet open date={D1} slot="almuerzo" onClose={noop} />, 'Añadir a un bloque (con recientes y comidas)', fd);
+renderWith(bd, <AddFoodSheet open date={D1} slot="almuerzo" onClose={noop} />, 'Añadir a un bloque (sin nada aún)');
+renderWith(bd, <AmountSheet open item={{ foodId: 'fd_huevo', g: null }} slot="desayuno" onDone={{ date: D1 }} onClose={noop} />, 'Cantidad: alimento con porciones', fd);
+renderWith(bd, <AmountSheet open item={{ foodId: 'fd_pechuga_cruda', g: 150 }} slot="almuerzo" onDone={{ date: D1 }} onClose={noop} />, 'Cantidad: alimento en gramos', fd);
+renderWith(bd, <AmountSheet open item={{ recipeId: 'rc_bandeja_paisa', servings: 1 }} slot="almuerzo" onDone={{ date: D1 }} onClose={noop} />, 'Cantidad: receta', fd);
+renderWith(bd, <AmountSheet open entry={quickE} slot="snack" onDone={{ date: D1 }} onClose={noop} />, 'Editar añadido rápido', fd);
+renderWith(bd, <AmountSheet open entry={F.dayEntries(fd, D1, 'almuerzo')[0]} slot="almuerzo" onDone={{ date: D1 }} onClose={noop} />, 'Editar anotación', fd);
+renderWith(bd, <FoodEditorSheet open foodItem={null} onClose={noop} />, 'Nuevo alimento', fd);
+renderWith(bd, <FoodEditorSheet open foodItem={F.foodById(fd, 'fd_huevo')} onClose={noop} />, 'Editar alimento', fd);
+renderWith(bd, <RecipeEditorSheet open recipe={F.recipeById(fd, 'rc_bandeja_paisa')} onClose={noop} />, 'Editar receta', fd);
+renderWith(bd, <FoodsSheet open onClose={noop} />, 'Lista de alimentos', fd);
+const hoyFood = renderWith({ ...bd, settings: { ...bd.settings, onboardingCompleted: true } }, <Hoy openWorkout={noop} openFood={noop} now={Date.now()} />, 'Hoy con comida', fd);
+ok(hoyFood.includes('Comida de hoy'), 'Hoy: tarjeta de comida');
+renderWith({ ...bd, settings: { ...bd.settings, mode: 'light' } }, <Comida date={D1} setDate={noop} />, 'Comida en modo claro', fd);
+renderWith(bd, <Ajustes onStartTest={noop} onRepeatOnboarding={noop} />, 'Ajustes con comida', fd);
 
 console.log(failures ? `\n${failures} FALLO(S)` : '\nTodo correcto');
 if (failures) process.exitCode = 1;

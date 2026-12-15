@@ -3,7 +3,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { Dumbbell, LineChart, CalendarDays, Settings, ChevronUp } from 'lucide-react';
+import { Dumbbell, LineChart, CalendarDays, Settings, ChevronUp, Utensils } from 'lucide-react';
 import { ThemeContext, makeTheme } from './ui/theme';
 import { AppContext, Toast, Sheet, Btn, Muted, Row } from './ui/kit';
 import { Trophy } from 'lucide-react';
@@ -17,9 +17,12 @@ import Historial from './screens/Historial';
 import Ajustes from './screens/Ajustes';
 import Workout from './screens/Workout';
 import Onboarding from './screens/Onboarding';
+import Comida from './screens/Comida';
+import { FOOD_KEY, DEFAULT_FOOD, normalizeFood } from './lib/food';
 
 const TABS = [
   { id: 'hoy', label: 'Hoy', icon: Dumbbell },
+  { id: 'comida', label: 'Comida', icon: Utensils },
   { id: 'progreso', label: 'Progreso', icon: LineChart },
   { id: 'historial', label: 'Historial', icon: CalendarDays },
   { id: 'ajustes', label: 'Ajustes', icon: Settings },
@@ -71,8 +74,10 @@ function useDocumentTheme(t, setting, enabled) {
 
 export function App() {
   const [data, setData] = useState(DEFAULT_DATA);
+  const [food, setFood] = useState(DEFAULT_FOOD);
   const [loaded, setLoaded] = useState(false);
   const [tab, setTab] = useState('hoy');
+  const [foodDate, setFoodDate] = useState(null); // null = hoy
   const [workoutId, setWorkoutId] = useState(null);
   const [summaryId, setSummaryId] = useState(null);
   const [toastMsg, setToastMsg] = useState('');
@@ -84,9 +89,10 @@ export function App() {
   }, []);
 
   // Guardar sin que un fallo (p. ej. almacenamiento lleno) tumbe la app: se avisa.
-  const persist = useCallback((d) => {
+  // Entrenos y comida van en claves separadas (plan 3.2).
+  const save = useCallback((key, v) => {
     Promise.resolve()
-      .then(() => window.storage.set(STORAGE_KEY, JSON.stringify(d), false))
+      .then(() => window.storage.set(key, JSON.stringify(v), false))
       .catch(() => toast('No se pudo guardar. Haz una copia desde Ajustes.'));
   }, [toast]);
 
@@ -103,19 +109,28 @@ export function App() {
         }
       } catch (e) {
         // sin datos previos o almacenamiento no disponible: se usa el estado por defecto
+      }
+      try {
+        const res = await window.storage.get(FOOD_KEY, false);
+        if (res && res.value) setFood(normalizeFood(JSON.parse(res.value)));
+      } catch (e) {
+        // sin comida guardada todavía
       } finally {
         setLoaded(true);
       }
     })();
   }, []);
 
-  useEffect(() => { if (loaded) persist(data); }, [data, loaded]);
+  useEffect(() => { if (loaded) save(STORAGE_KEY, data); }, [data, loaded]);
+  useEffect(() => { if (loaded) save(FOOD_KEY, food); }, [food, loaded]);
 
   // En iOS/Android la app puede cerrarse justo después de un cambio: guardamos al salir.
   const dataRef = useRef(data);
+  const foodRef = useRef(food);
   useEffect(() => { dataRef.current = data; }, [data]);
+  useEffect(() => { foodRef.current = food; }, [food]);
   useEffect(() => {
-    const flush = () => { if (loaded) persist(dataRef.current); };
+    const flush = () => { if (loaded) { save(STORAGE_KEY, dataRef.current); save(FOOD_KEY, foodRef.current); } };
     const onVisibility = () => { if (document.visibilityState === 'hidden') flush(); };
     document.addEventListener('visibilitychange', onVisibility);
     window.addEventListener('pagehide', flush);
@@ -130,7 +145,7 @@ export function App() {
   useDocumentTheme(theme, data.settings.mode, loaded);
   const active = activeSession(data);
   const now = useTicker(!!active, 1000);
-  const ctx = useMemo(() => ({ data, setData, toast }), [data, toast]);
+  const ctx = useMemo(() => ({ data, setData, food, setFood, toast }), [data, food, toast]);
   const inWorkout = !!(workoutId && sessionById(data, workoutId));
 
   useEffect(() => { window.scrollTo(0, 0); }, [tab, inWorkout]);
@@ -139,6 +154,7 @@ export function App() {
   if (!loaded) return <div style={{ minHeight: '100vh' }} />;
 
   const openWorkout = (id) => setWorkoutId(id);
+  const openFood = (date = null) => { setFoodDate(date); setTab('comida'); };
   const t = theme;
   // Prueba de fuerza: la empiezan la bienvenida y Ajustes.
   const startTest = () => {
@@ -168,9 +184,10 @@ export function App() {
           ) : (
             <div style={{ maxWidth: 640, margin: '0 auto', paddingTop: 'calc(env(safe-area-inset-top) + 16px)',
               paddingBottom: `calc(${active ? 148 : 92}px + env(safe-area-inset-bottom))` }}>
-              {tab === 'hoy' ? <Hoy openWorkout={openWorkout} now={now} /> : null}
+              {tab === 'hoy' ? <Hoy openWorkout={openWorkout} openFood={openFood} now={now} /> : null}
+              {tab === 'comida' ? <Comida date={foodDate} setDate={setFoodDate} /> : null}
               {tab === 'progreso' ? <Progreso /> : null}
-              {tab === 'historial' ? <Historial openWorkout={openWorkout} /> : null}
+              {tab === 'historial' ? <Historial openWorkout={openWorkout} openFood={openFood} /> : null}
               {tab === 'ajustes' ? <Ajustes onStartTest={startTest} onRepeatOnboarding={() => setData((d) => ({ ...d, settings: { ...d.settings, onboardingCompleted: false } }))} /> : null}
             </div>
           )}
@@ -199,7 +216,7 @@ export function App() {
                 {TABS.map(({ id, label, icon: Icon }) => {
                   const on = tab === id;
                   return (
-                    <button key={id} type="button" onClick={() => setTab(id)} aria-current={on ? 'page' : undefined}
+                    <button key={id} type="button" onClick={() => { if (id === 'comida') setFoodDate(null); setTab(id); }} aria-current={on ? 'page' : undefined}
                       style={{ border: 'none', background: 'transparent', color: on ? t.accent : t.muted, fontSize: 12, fontWeight: on ? 700 : 500,
                         display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 3 }}>
                       <Icon size={22} aria-hidden="true" />{label}

@@ -8,12 +8,13 @@ import { useApp, H1, Btn, Card, Row, Muted, Segmented, Sheet, ConfirmSheet } fro
 import { BodyweightSheet, MeasurementsSheet } from './sheets';
 import { fmtDateLong, fmtDuration, fmtNum, plural } from '../lib/data';
 import { finishedSessions, sessionTitle, exerciseById, setsOf, describeSets, deleteSession, unitFor, MEASURES } from '../lib/workout';
+import { dailyTotals } from '../lib/food';
 
 const FEELING_LABEL = { 1: 'Fatal', 2: 'Mal', 3: 'Normal', 4: 'Bien', 5: 'Genial' };
 
-export default function Historial({ openWorkout }) {
+export default function Historial({ openWorkout, openFood }) {
   const t = useTheme();
-  const { data } = useApp();
+  const { data, food } = useApp();
   const [view, setView] = useState('sessions');
   const [detail, setDetail] = useState(null);
   const [bwDate, setBwDate] = useState(undefined);  // undefined = cerrado
@@ -28,7 +29,7 @@ export default function Historial({ openWorkout }) {
     <main style={{ padding: '0 16px', display: 'flex', flexDirection: 'column', gap: 14 }}>
       <H1>Historial</H1>
       <Segmented label="Qué ver" value={view} onChange={setView}
-        options={[{ value: 'sessions', label: 'Entrenos' }, { value: 'bw', label: 'Peso' }, { value: 'ms', label: 'Medidas' }]} />
+        options={[{ value: 'sessions', label: 'Entrenos' }, { value: 'food', label: 'Comida' }, { value: 'bw', label: 'Peso' }, { value: 'ms', label: 'Medidas' }]} />
 
       {view === 'sessions' ? (
         sessions.length ? sessions.map((s) => {
@@ -46,6 +47,25 @@ export default function Historial({ openWorkout }) {
             </Card>
           );
         }) : <Muted>Aquí aparecerán tus entrenos cuando termines el primero.</Muted>
+      ) : null}
+
+      {view === 'food' ? (
+        <section>
+          {food && food.log.length ? dailyTotals(food).map((v) => {
+            return (
+              <button key={v.date} type="button" style={rowBtn} onClick={() => openFood && openFood(v.date)}>
+                <span>
+                  {fmtDateLong(v.date)}
+                  {v.incomplete ? <span style={{ display: 'block', fontSize: 12, color: t.muted }}>Incompleto</span> : null}
+                </span>
+                <span style={{ textAlign: 'right' }}>
+                  <b>{fmtNum(v.kcal, 0)} kcal</b>
+                  <span style={{ display: 'block', fontSize: 12, color: t.muted }}>P {fmtNum(v.protein, 0)} · C {fmtNum(v.carbs, 0)} · G {fmtNum(v.fat, 0)}</span>
+                </span>
+              </button>
+            );
+          }) : <Muted>Aquí aparecerán los días en que anotes lo que comes.</Muted>}
+        </section>
       ) : null}
 
       {view === 'bw' ? (

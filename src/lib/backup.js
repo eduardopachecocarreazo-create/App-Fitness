@@ -2,6 +2,7 @@
 
 import { todayISO, normalizeData } from './data';
 import { exerciseById, sessionTitle, isStack, platesOf, plateKg } from './workout';
+import { normalizeFood, slotLabel, SLOTS } from './food';
 
 export function downloadFile(filename, content, mime) {
   const blob = new Blob([content], { type: mime });
@@ -15,8 +16,9 @@ export function downloadFile(filename, content, mime) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export function exportFullBackup(data) {
-  const backup = { version: 2, exportedAt: new Date().toISOString(), app: 'AppFitness', data };
+// Versión 3: entrenos (`data`) y comida (`food`) en el mismo archivo.
+export function exportFullBackup(data, food) {
+  const backup = { version: 3, exportedAt: new Date().toISOString(), app: 'AppFitness', data, food: food || null };
   downloadFile(`fitness-backup-${todayISO()}.json`, JSON.stringify(backup, null, 2), 'application/json');
 }
 
@@ -28,7 +30,8 @@ export function readFullBackupFile(file) {
         const backup = JSON.parse(e.target.result);
         if (backup.app !== 'AppFitness') throw new Error('Este archivo no es una copia de la app de Fitness.');
         if (!backup.data || !Array.isArray(backup.data.sessions)) throw new Error('El archivo no contiene datos válidos.');
-        resolve(normalizeData(backup.data));
+        // Las copias de antes de la comida no la traen: food = null (se conserva la actual).
+        resolve({ data: normalizeData(backup.data), food: backup.food ? normalizeFood(backup.food) : null });
       } catch (err) {
         reject(err instanceof SyntaxError ? new Error('El archivo está dañado o no es un JSON.') : err);
       }
@@ -74,5 +77,17 @@ export function exportMeasurementsCSV(data) {
     .map((m) => [m.date, m.waist, m.chest, m.arm, m.thigh, m.neck, m.hip]);
   downloadFile(`fitness-medidas-${todayISO()}.csv`,
     toCSV(['fecha', 'cintura_cm', 'pecho_cm', 'brazo_cm', 'muslo_cm', 'cuello_cm', 'cadera_cm'], rows), 'text/csv;charset=utf-8;');
+  return rows.length;
+}
+
+export function exportFoodCSV(food) {
+  const order = Object.fromEntries(SLOTS.map((x, i) => [x.key, i]));
+  const rows = [...food.log]
+    .sort((a, b) => a.date.localeCompare(b.date) || order[a.slot] - order[b.slot])
+    .map((e) => [e.date, slotLabel(e.slot), e.name, e.g, e.servings, e.kcal, e.protein, e.carbs, e.fat,
+      food.incompleteDays.includes(e.date) ? 'sí' : '']);
+  downloadFile(`fitness-comida-${todayISO()}.csv`,
+    toCSV(['fecha', 'bloque', 'alimento', 'gramos_o_ml', 'porciones', 'kcal', 'proteina_g', 'carbohidratos_g', 'grasa_g', 'dia_incompleto'], rows),
+    'text/csv;charset=utf-8;');
   return rows.length;
 }

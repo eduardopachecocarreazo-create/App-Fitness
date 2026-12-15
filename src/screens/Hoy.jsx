@@ -2,7 +2,7 @@
 // entreno y medidas. Plan, sección 4.1.
 
 import React, { useState } from 'react';
-import { Play, Repeat, AlertTriangle, ChevronRight, Plus, UserRound } from 'lucide-react';
+import { Play, Repeat, AlertTriangle, ChevronRight, Plus, UserRound, Utensils } from 'lucide-react';
 import { useTheme } from '../ui/theme';
 import { useApp, H1, H2, Btn, Card, Row, Muted } from '../ui/kit';
 import { BodyweightSheet, MeasurementsSheet, RoutineEditorSheet } from './sheets';
@@ -10,6 +10,7 @@ import { ProfileSheet, PlanPreview, usePlanCreator } from './perfil';
 import { fmtDateLong, fmtDateRelative, fmtNum, fmtClock, todayISO, daysBetween, uid, plural } from '../lib/data';
 import { activeSession, finishedSessions, sessionTitle, exerciseById, startSession, todaySuggestion, MEASURES } from '../lib/workout';
 import { exportFullBackup } from '../lib/backup';
+import { dayTotals, dayTargets, dayEntries } from '../lib/food';
 
 export function backupDaysPending(data) {
   const hasData = data.sessions.some((s) => s.endedAt != null) || data.bodyweight.length || data.measurements.length;
@@ -19,9 +20,9 @@ export function backupDaysPending(data) {
   return days > 7 ? days : null;
 }
 
-export default function Hoy({ openWorkout, now }) {
+export default function Hoy({ openWorkout, openFood, now }) {
   const t = useTheme();
-  const { data, setData, toast } = useApp();
+  const { data, setData, food, toast } = useApp();
   const [bwOpen, setBwOpen] = useState(false);
   const [msOpen, setMsOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
@@ -46,7 +47,7 @@ export default function Hoy({ openWorkout, now }) {
   };
 
   const doBackup = () => {
-    exportFullBackup(data);
+    exportFullBackup(data, food);
     setData((d) => ({ ...d, settings: { ...d.settings, lastBackupDate: todayISO() } }));
     toast('Copia descargada. Guárdala en Archivos o iCloud Drive.');
   };
@@ -96,6 +97,8 @@ export default function Hoy({ openWorkout, now }) {
           </Row>
         )}
       </Card>
+
+      {food ? <FoodToday food={food} data={data} today={today} onOpen={openFood ? () => openFood(null) : undefined} /> : null}
 
       {active ? (
         <Card style={{ display: 'flex', flexDirection: 'column', gap: 12, borderColor: t.accent }}>
@@ -188,5 +191,46 @@ export default function Hoy({ openWorkout, now }) {
       <ProfileSheet open={profileOpen} onClose={() => setProfileOpen(false)} />
       <RoutineEditorSheet open={newRoutine} routine={null} onClose={() => setNewRoutine(false)} />
     </main>
+  );
+}
+
+// Resumen de la comida de hoy: calorías y proteína contra el objetivo.
+function FoodToday({ food, data, today, onOpen }) {
+  const t = useTheme();
+  const totals = dayTotals(food, today);
+  const tg = dayTargets(data, food);
+  const empty = !dayEntries(food, today).length;
+  const pct = (v, target) => (target ? Math.min(100, (v / target) * 100) : 0);
+  const bar = (v, target) => (
+    <div aria-hidden="true" style={{ height: 6, borderRadius: 3, background: t.surfaceAlt, overflow: 'hidden', marginTop: 4 }}>
+      <div style={{ width: `${pct(v, target)}%`, height: '100%', background: t.accent }} />
+    </div>
+  );
+  return (
+    <Card onClick={onOpen} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <Row>
+        <Row gap={10} justify="flex-start">
+          <Utensils size={20} color={t.accent} aria-hidden="true" />
+          <span style={{ fontFamily: t.fontDisplay, fontSize: 20, fontWeight: 600 }}>Comida de hoy</span>
+        </Row>
+        <ChevronRight size={18} color={t.muted} aria-hidden="true" />
+      </Row>
+      {empty ? (
+        <Muted>{tg.kcal ? `Tu objetivo: ${fmtNum(tg.kcal, 0)} kcal y ${fmtNum(tg.protein, 0)} g de proteína. Aún no has anotado nada.` : 'Aún no has anotado nada hoy.'}</Muted>
+      ) : (
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 12 }}>
+          <div>
+            <Muted size={12}>Calorías</Muted>
+            <div style={{ fontSize: 16, fontWeight: 700 }}>{fmtNum(totals.kcal, 0)}<span style={{ fontSize: 13, fontWeight: 500, color: t.muted }}>{tg.kcal ? ` / ${fmtNum(tg.kcal, 0)}` : ' kcal'}</span></div>
+            {tg.kcal ? bar(totals.kcal, tg.kcal) : null}
+          </div>
+          <div>
+            <Muted size={12}>Proteína</Muted>
+            <div style={{ fontSize: 16, fontWeight: 700 }}>{fmtNum(totals.protein, 0)}<span style={{ fontSize: 13, fontWeight: 500, color: t.muted }}>{tg.protein ? ` / ${fmtNum(tg.protein, 0)} g` : ' g'}</span></div>
+            {tg.protein ? bar(totals.protein, tg.protein) : null}
+          </div>
+        </div>
+      )}
+    </Card>
   );
 }
