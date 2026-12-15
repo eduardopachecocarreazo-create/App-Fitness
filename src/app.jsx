@@ -4,7 +4,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Dumbbell, LineChart, CalendarDays, Settings, ChevronUp, Utensils } from 'lucide-react';
-import { ThemeContext, makeTheme } from './ui/theme';
+import { ThemeContext, makeTheme, STYLES } from './ui/theme';
 import { AppContext, Toast, Sheet, Btn, Muted, Row } from './ui/kit';
 import { Trophy } from 'lucide-react';
 import { STORAGE_KEY, DEFAULT_DATA, DEFAULT_PROFILE, normalizeData, fmtClock, fmtDuration, plural, todayISO, uid } from './lib/data';
@@ -145,7 +145,10 @@ export function App() {
 
   const systemMode = useSystemMode();
   const st = data.settings;
-  const theme = useMemo(() => makeTheme(st, systemMode), [st.style, st.accent, st.accentB, st.accentC, st.mode, systemMode]);
+  // El tema se rehace si cambia el estilo, el modo o el color de cualquier estilo
+  // (la lista sale de STYLES, para que un estilo nuevo no se quede fuera).
+  const themeKey = [st.style, st.mode, systemMode, ...Object.values(STYLES).map((x) => st[x.accentKey])].join('|');
+  const theme = useMemo(() => makeTheme(st, systemMode), [themeKey]);
   useDocumentTheme(theme, data.settings.mode, loaded);
   const active = activeSession(data);
   const now = useTicker(!!active, 1000);
