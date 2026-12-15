@@ -1,10 +1,10 @@
-# Plan de Trabajo — App Fitness PWA v1.0
+# Plan de Trabajo — App Fitness PWA v1.1
 
 ## Documento técnico para programar la app
 
-**Proyecto:** App Fitness, una PWA personal para registrar entrenos en casa, peso corporal y medidas, y ver el progreso.
-**Estado actual:** Planificación terminada. La carpeta del proyecto está vacía. Hay maquetas de diseño aprobadas (ver "Referencias").
-**Objetivo:** Una app propia, rápida de usar entre series, que funcione sin internet y muestre el progreso con gráficos, récords y comparativas.
+**Proyecto:** App Fitness, una PWA personal para registrar entrenos en casa, peso corporal, medidas y comida, y seguir una recomposición corporal.
+**Estado actual:** Fase 1 y modo claro / oscuro terminados. Lo siguiente es la fase 2 (sección 8). El 15 dic 2026 se amplió el plan con el objetivo de recomposición, la máquina multiestación y la alimentación: lo nuevo va marcado "v1.1".
+**Objetivo:** Una app propia, rápida de usar entre series y al comer, que funcione sin internet, conozca tu punto de partida y te diga si la recomposición va bien y qué ajustar.
 **Stack:** El mismo que Mis Finanzas: React 18 + Recharts + lucide-react, compilado con esbuild a `bundle.js`. PWA con Service Worker, publicada en GitHub Pages e instalada en la pantalla de inicio del iPhone.
 **Fecha del plan:** 15 dic 2026
 
@@ -12,16 +12,21 @@
 
 ## 1. Decisiones tomadas
 
-- **Dónde se entrena:** en casa (ejercicios con el propio peso, con mancuernas y por tiempo).
+- **Objetivo (v1.1):** recomposición corporal, es decir, perder grasa y ganar músculo a la vez. La app lo sabe y lee el progreso con esa idea (5.9).
+- **Dónde se entrena:** en casa, con una máquina multiestación, mancuernas, el propio peso y ejercicios por tiempo.
+- **Máquina (v1.1):** multiestación con columna de 10 placas de 10 lb (4,54 kg cada una) más la placa de arriba (contrapeso), que no se cuenta porque siempre es la misma. Tiene polea alta con barra de jalón, press de pecho con contractor, rodillos para extensión y curl de pierna, y polea baja.
+- **Mancuernas (v1.1):** por conseguir. Tipo y peso máximo por definir; subida por defecto de 2 kg.
+- **Frecuencia (v1.1):** 4 o 5 días por semana, según la semana. Rutina Torso / Pierna por turno (5.12).
 - **Dispositivo:** iPhone, con la app instalada en la pantalla de inicio.
-- **Qué se registra:** ejercicio, series, repeticiones, kg o segundos. Opcionales: esfuerzo (RPE) y notas por serie. Por sesión: cómo te sentiste (1 a 5) y notas. Peso corporal diario. Medidas cada 2 a 4 semanas.
+- **Qué se registra:** ejercicio, series, repeticiones, kg o segundos. Opcionales: esfuerzo (RPE) y notas por serie. Por sesión: cómo te sentiste (1 a 5) y notas. Peso corporal diario. Medidas cada 2 a 4 semanas: cintura, pecho, brazo, muslo y, desde v1.1, cuello y cadera (para estimar el % de grasa). Desde v1.1, también la comida de cada día.
+- **Alimentación (v1.1):** dentro de la misma app, en una pestaña "Comida", no en una app aparte: así comparte el perfil y cruza lo que comes con tu peso (5.8). Más simple que Fitia y pensada para quien come parecido casi todos los días. Alimentos de Colombia (Medellín): de tienda, supermercado y carnicería.
 - **Fotos de progreso:** NO van en la app. Se guardan en la galería del iPhone. (localStorage no tiene espacio para fotos.)
 - **Dónde se guardan los datos:** igual que Mis Finanzas: en el propio móvil (localStorage), funciona sin internet, con respaldo manual en JSON y exportación a CSV.
 - **Modo de registro:** los DOS desde la primera versión, elegibles en Ajustes:
   - "Lista de series": tabla con todas las series del ejercicio (maqueta A/B).
   - "Una serie cada vez": botones grandes de + y − y botón "Serie hecha" (maqueta C).
-- **Estilos:** tres (A, B y C), elegibles en Ajustes. Se empieza con A por defecto; B y C se añaden después de la primera versión.
-- **Rutinas:** se puede entrenar con rutinas guardadas Y en modo libre. Todavía no hay un plan de entreno fijo, así que la app da prioridad al entreno libre y permite guardar un entreno libre como rutina.
+- **Estilos:** tres (A, B y C), elegibles en Ajustes. Se empieza con A por defecto; B y C se añaden al final (fase 5).
+- **Rutinas:** se puede entrenar con rutinas guardadas Y en modo libre, y guardar un entreno libre como rutina. Desde v1.1 hay un plan base: Torso A, Pierna A, Torso B, Pierna B y un 5.º día opcional (hombros, brazos y core). Se arman como rutinas en la fase 2 y la app sugiere la siguiente por turno.
 
 ---
 
@@ -68,13 +73,16 @@ Hacer el mismo cambio en `finanzas-app/sw.js` (prefijo `mis-finanzas-`), y ajust
 ### 2.3 Respaldo
 
 - Exportar respaldo completo (JSON) e importarlo, con confirmación antes de sobrescribir. Marca de archivo: `app: 'AppFitness'`.
-- Exportar a CSV: tres archivos (series, peso corporal, medidas), una fila por registro.
+- Exportar a CSV: tres archivos (series, peso corporal, medidas), una fila por registro. v1.1: un cuarto archivo con la comida, y las medidas con cuello y cadera.
+- v1.1: el respaldo JSON lleva también el perfil y los datos de comida (3.2). Un respaldo de la versión 1 se sigue pudiendo importar (3.1).
 - **Aviso de respaldo:** si pasan más de 7 días desde `lastBackupDate`, mostrar un aviso en "Hoy" con botón "Hacer copia ahora". (Mis Finanzas solo muestra la fecha; aquí se avisa.)
 - Recordatorio en Ajustes: borrar el icono de la app en el iPhone puede borrar sus datos.
 
 ### 2.4 Espacio
 
 Una serie ocupa unos 120 bytes. Con 4 entrenos por semana son unos 0,5 MB al año. El límite de localStorage es de unos 5 MB: caben varios años.
+
+v1.1: una anotación de comida ocupa unos 150 bytes; con unas 15 al día es cerca de 1 MB al año. Junto con los entrenos caben unos 3 años. La app avisa al pasar de 3,5 MB; si llega a hacer falta, los datos se pasan a IndexedDB (mucho más espacio) sin perder nada.
 
 ---
 
@@ -84,14 +92,32 @@ Un único objeto `data`, guardado entero bajo `fitness_data_v1`, igual que en Mi
 
 ```javascript
 {
-  version: 1,
+  version: 2,                       // v1.1: perfil, medidas nuevas y grupos por músculo (ver 3.1)
+
+  profile: {                        // v1.1 · se rellena en la bienvenida (4.0) y se edita en Ajustes
+    sex: 'm' | 'f',
+    birthDate: string,              // 'YYYY-MM-DD'; la edad se calcula, así nunca queda vieja
+    heightCm: number,
+    goal: 'recomp' | 'cut' | 'bulk' | 'maintain',   // empieza en 'recomp'
+    activity: 1.2 | 1.375 | 1.55 | 1.725,          // actividad total con el entreno: 1,55 con 4–5 entrenos y trabajo sentado
+    sessionsPerWeek: number,        // objetivo semanal: 4 (el 5.º día cuenta como extra)
+    startDate: string,              // día 0: el punto de partida
+    kcalAdjust: number,             // % sobre el mantenimiento: −10 en recomposición (de 0 a −20)
+    proteinPerKg: number            // g de proteína por kg de peso: 2 (de 1,6 a 2,2)
+  } | null,                         // null = aún no se ha hecho la bienvenida
 
   exercises: [
     {
       id: string,
       name: string,                 // 'Flexiones'
       kind: 'reps' | 'weight_reps' | 'time',
-      group: string,                // 'Piernas' | 'Empuje' | 'Tirón' | 'Core' | 'Cuerpo completo'
+      group: string,                // v1.1: 'Pecho' | 'Espalda' | 'Hombros' | 'Bíceps' | 'Tríceps' |
+                                    //   'Cuádriceps' | 'Femoral y glúteo' | 'Core' | 'Cuerpo completo'
+                                    // (antes: 'Piernas' | 'Empuje' | 'Tirón' | 'Core' | 'Cuerpo completo')
+      load: 'kg' | 'stack',         // v1.1, solo 'weight_reps': 'stack' = columna de placas de la máquina
+      stepKg: number|null,          // v1.1: cuánto subir; null = settings.weightStepKg ('kg') o 1 placa ('stack')
+      repMin: number,               // v1.1, solo 'weight_reps': rango de la progresión doble (5.3),
+      repMax: number,               //   8–12 por defecto, 10–15 en ejercicios pequeños
       custom: boolean,              // false = precargado, true = creado por ti
       archived: boolean             // oculto pero conserva su historial
     }
@@ -130,7 +156,7 @@ Un único objeto `data`, guardado entero bajo `fitness_data_v1`, igual que en Mi
       sessionId: string,
       exerciseId: string,
       n: number,                    // número de serie dentro del ejercicio: 1, 2, 3…
-      kg: number|null,              // solo 'weight_reps'
+      kg: number|null,              // solo 'weight_reps'; kg reales. En 'stack': placas × 4,536 (se ve "3 placas · 13,6 kg")
       reps: number|null,            // 'reps' y 'weight_reps'
       sec: number|null,             // solo 'time'
       rpe: number|null,             // opcional, 1–10
@@ -145,25 +171,110 @@ Un único objeto `data`, guardado entero bajo `fitness_data_v1`, igual que en Mi
   ],
 
   measurements: [
-    { date: string, waist: number|null, chest: number|null, arm: number|null, thigh: number|null }  // en cm
+    { date: string, waist: number|null, chest: number|null, arm: number|null, thigh: number|null,
+      neck: number|null, hip: number|null }  // en cm · v1.1: cuello y cadera, para el % de grasa (5.6)
   ],
 
   settings: {
     style: 'A' | 'B' | 'C',         // empieza en 'A'
     accent: 'gold' | 'steel' | 'emerald' | 'rose',  // color de acento del estilo A
     mode: 'dark' | 'light' | 'system',  // modo oscuro/claro; 'system' sigue al iPhone (copia en localStorage 'fit_ui_mode' para la pantalla de carga)
+    mode: 'dark' | 'light' | 'system',  // claro, oscuro o como el iPhone
     logMode: 'list' | 'single',     // lista de series o una serie cada vez
     restSec: 90,                    // descanso por defecto
-    weightStepKg: 2,                // cuánto sugerir subir con mancuernas
+    weightStepKg: 2,                // cuánto subir con mancuernas (por defecto; cada ejercicio puede cambiarlo)
+    stack: { plateLb: 10, plates: 10 },  // v1.1: columna de la máquina (la placa de arriba no se cuenta)
+    cycle: string[],                // v1.1: ids de las rutinas del turno, en orden (5.12)
+    extraRoutineId: string|null,    // v1.1: la rutina del 5.º día, que solo se sugiere como extra
     lastBackupDate: string|null,
-    onboardingCompleted: boolean
+    onboardingCompleted: boolean    // true al terminar la bienvenida (4.0)
   }
 }
 ```
 
+### 3.1 Migración a la versión 2 (v1.1)
+
+`normalizeData` convierte lo guardado sin perder nada:
+- `profile`: si no existe, `null`, y la app abre la bienvenida.
+- Medidas: `neck` y `hip` quedan en `null` en los registros antiguos.
+- Grupos: los ejercicios precargados toman su grupo nuevo por id (tabla 7.1). Los creados por ti: Empuje → Pecho, Tirón → Espalda, Piernas → Cuádriceps; Core y Cuerpo completo no cambian. Se pueden corregir en Ajustes.
+- Ejercicios: `load: 'kg'`, `stepKg: null`, `repMin: 8` y `repMax: 12` si faltan.
+- Ajustes: `stack`, `cycle` y `extraRoutineId` con sus valores por defecto.
+- Un respaldo JSON de la versión 1 pasa por la misma migración al importarlo.
+
+### 3.2 Comida (v1.1): clave aparte
+
+La comida va en su propia clave, `fitness_food_v1`. La app guarda el objeto entero en cada cambio: separarla evita que marcar una serie obligue a reescribir también todo el registro de comida. El respaldo JSON lleva las dos claves.
+
+```javascript
+{
+  version: 1,
+
+  foods: [
+    {
+      id: string,
+      name: string,                 // 'Arroz blanco cocido'
+      brand: string,                // '' en los genéricos; la marca en los de supermercado
+      unit: 'g' | 'ml',
+      kcal: number, protein: number, carbs: number, fat: number,   // por 100 g o 100 ml
+      portions: [ { label: string, g: number } ],   // '1 arepa mediana' = 80 g · '1 libra' = 500 g
+      custom: boolean,              // false = precargado (7.2), true = creado por ti
+      archived: boolean
+    }
+  ],
+
+  recipes: [                        // un plato de varios ingredientes: tu batido, tu calentado
+    { id: string, name: string, items: [ { foodId: string, g: number } ], servings: number }
+  ],
+
+  meals: [                          // comidas guardadas: "mi desayuno de siempre"
+    { id: string, name: string, slot: 'desayuno' | 'almuerzo' | 'cena' | 'snack',
+      items: [ { foodId: string|null, recipeId: string|null, g: number } ] }
+  ],
+
+  dayTemplates: [                   // "día tipo": las comidas de un día normal
+    { id: string, name: string, mealIds: string[] }
+  ],
+
+  log: [
+    {
+      id: string,
+      date: string,                 // 'YYYY-MM-DD' en hora local
+      slot: 'desayuno' | 'almuerzo' | 'cena' | 'snack',
+      foodId: string|null,          // null en recetas y en el añadido rápido
+      recipeId: string|null,
+      name: string,                 // copia del nombre
+      g: number|null,               // null en el añadido rápido
+      kcal: number, protein: number, carbs: number, fat: number   // copia de los valores de ese día
+    }
+  ],
+
+  incompleteDays: string[],         // días marcados como "no lo anoté todo": no cuentan en 5.8
+
+  settings: {
+    kcalTarget: number|null,        // null = usar el cálculo de 5.7; un número = objetivo aceptado en 5.8 o puesto a mano
+    lastTargetUpdate: string|null
+  }
+}
+```
+
+Cada anotación guarda una copia del nombre y de los valores: si luego corriges un alimento, los días pasados no cambian (igual que `routineName` en las sesiones).
+
 ---
 
-## 4. Pantallas (pestañas: Hoy, Progreso, Historial, Ajustes)
+## 4. Pantallas (pestañas: Hoy, Comida, Progreso, Historial, Ajustes)
+
+"Comida" es nueva en v1.1 y va en la fase 3; hasta entonces siguen las cuatro pestañas.
+
+### 4.0 Bienvenida (v1.1)
+
+Se abre la primera vez, o mientras `profile` sea null. Cuatro pasos; cada uno se puede saltar y completar luego en Ajustes:
+1. **Tú:** sexo, fecha de nacimiento y estatura.
+2. **Objetivo:** recomposición (marcado), perder grasa, ganar músculo o mantener. Entrenos por semana (4) y actividad fuera del entreno.
+3. **Punto de partida (día 0):** peso de hoy y medidas (cintura, pecho, brazo, muslo, cuello y cadera), con una ayuda de dónde medir cada una (5.6). Recordatorio: "Haz tus fotos hoy" (van a la galería del iPhone).
+4. **Prueba de fuerza:** máximo de flexiones seguidas, plancha en segundos y sentadillas en 1 minuto. Se puede hacer otro día y se repite cada 4 a 8 semanas. Se guarda como un entreno normal llamado "Prueba de fuerza", así entra en el historial y en los récords.
+
+Al terminar muestra tu punto de partida: calorías y proteína objetivo, cintura / estatura y % de grasa estimado.
 
 ### 4.1 Hoy
 
@@ -174,6 +285,9 @@ Un único objeto `data`, guardado entero bajo `fitness_data_v1`, igual que en Mi
    - **Repetir el último:** carga los ejercicios de la última sesión, mostrando lo que hiciste.
    - **Tus rutinas:** lista de rutinas guardadas (vacía al principio).
 4. Si hay un entreno en curso (`endedAt` null), en vez de lo anterior muestra "Continuar entreno".
+5. **v1.1 · Hoy toca:** encima de "Empezar entreno", la siguiente rutina del turno (5.12) con un botón grande, y "Entrenos esta semana: 2 de 4".
+6. **v1.1 · Comida de hoy** (fase 3): calorías y proteína que te quedan, con barras. Al tocarla, va a la pestaña Comida.
+7. **v1.1 · Pauta del día** (fase 4): una sola frase, la más importante de 5.11, por ejemplo "Toca medir y hacer fotos". Se puede descartar por hoy.
 
 ### 4.2 Entreno en curso
 
@@ -181,6 +295,7 @@ Común a los dos modos:
 - Cabecera: nombre de la rutina (o "Entreno libre"), tiempo transcurrido y botón "Terminar".
 - Progreso: "Ejercicio 2 de 5" y series hechas de las totales.
 - Por ejercicio: "Última vez: 3 × 10 con 8 kg" y la sugerencia de hoy (ver 5.3).
+- v1.1 · Ejercicios de máquina: el peso sube y baja de placa en placa y se ve como "3 placas · 13,6 kg". La sugerencia sigue la progresión doble (5.3): "Hoy: 3 placas × 11 (rango 8–12)".
 - Temporizador de descanso: arranca solo al marcar una serie como hecha. Botones −15 s, +15 s y Saltar.
 - Lista "Lo que queda" con los siguientes ejercicios. Se puede cambiar el orden o saltar uno.
 - Las series se guardan al momento: si se cierra la app a mitad de entreno, al volver se continúa.
@@ -202,6 +317,10 @@ Común a los dos modos:
 
 ### 4.3 Progreso
 
+- v1.1 · **Tu recomposición**, arriba del todo: el veredicto (5.9) con sus tres señales (peso, cintura y fuerza), "desde el día 0" (peso, cintura, % de grasa y prueba de fuerza contra el punto de partida) y las pautas que apliquen (5.11).
+- v1.1 · **Cuerpo:** cintura / estatura, % de grasa estimado, kg de grasa y kg magros (5.6), con su tendencia.
+- v1.1 · **Series por músculo** esta semana, contra la franja de 10 a 20 (5.12).
+- v1.1 · **Comida** (cuando exista la fase 3): media semanal de calorías y proteína, días en que cumpliste la proteína y mantenimiento real (5.8).
 - Selector de periodo: Semana | Mes | 3 meses.
 - Tres cifras: entrenos, series y récords del periodo, con la diferencia respecto al periodo anterior.
 - **Peso corporal:** media de esta semana, diferencia con hace 4 semanas, gráfico de línea con las medias de las últimas 8 semanas y botón "+ Peso de hoy".
@@ -212,16 +331,36 @@ Común a los dos modos:
 
 - Lista de sesiones por fecha (las más recientes arriba): fecha, rutina o "Libre", duración, series y sensación.
 - Al tocar una: el detalle de ejercicios y series, con opción de editar o borrar.
-- Pestañas o filtro para ver también el historial de peso y de medidas.
+- Pestañas o filtro para ver también el historial de peso y de medidas (v1.1: y de comida, por día).
 
 ### 4.5 Ajustes
 
-- Estilo: A, B o C (B y C desde la fase 3).
+- v1.1 · **Perfil y objetivos:** los datos de la bienvenida, las calorías y la proteína objetivo, y "Repetir la bienvenida".
+- Estilo: A, B o C (B y C desde la fase 5). Modo claro, oscuro o como el iPhone.
 - Modo de registro: Lista de series / Una serie cada vez.
-- Descanso por defecto y cuánto subir de kg.
-- Ejercicios: ver, crear, editar y archivar.
-- Rutinas: ver, crear, editar, cambiar el orden y borrar.
+- Descanso por defecto y cuánto subir de kg con mancuernas.
+- v1.1 · **Equipo:** placas de la máquina (cuántas y cuánto pesa cada una: 10 de 10 lb).
+- Ejercicios: ver, crear, editar y archivar. v1.1: grupo por músculo, carga (kg o placas), subida y rango de repeticiones.
+- Rutinas: ver, crear, editar, cambiar el orden y borrar. v1.1: el turno (qué rutinas entran y en qué orden) y cuál es la extra.
+- v1.1 · **Alimentos** (fase 3): ver, crear, editar y archivar alimentos, recetas, comidas guardadas y días tipo.
 - Datos: exportar respaldo (JSON), importar respaldo, exportar a CSV, y fecha del último respaldo.
+
+### 4.6 Comida (v1.1, fase 3)
+
+Pensada para comer parecido casi todos los días: lo normal es anotar con uno o dos toques.
+
+- **Cabecera:** fecha (con flechas para ir a otros días), calorías comidas contra el objetivo y lo que queda; barras de proteína, carbohidratos y grasa. La proteína va primero: es la que más pesa en una recomposición.
+- **Cuatro bloques:** desayuno, almuerzo, cena y snacks, cada uno con sus alimentos y su total.
+- **Añadir a un bloque:**
+  - Arriba, las comidas guardadas de ese bloque ("Mi desayuno de siempre": un toque).
+  - Después, recientes y frecuentes, y el buscador sobre tus alimentos, recetas y los precargados.
+  - Cantidad en gramos o en porciones caseras ("2 huevos", "1 arepa mediana", "1 libra").
+  - **Añadido rápido:** solo nombre, calorías y proteína, para cuando comes fuera.
+- **Copiar de ayer** (un bloque o el día entero) y **Aplicar día tipo**; luego se quita o cambia lo que no comiste.
+- **Guardar como comida:** convierte un bloque de hoy en comida guardada.
+- **Crear alimento:** desde la tabla nutricional de la etiqueta (por 100 g), con porciones opcionales. **Crear receta:** ingredientes y número de porciones.
+- **"No lo anoté todo":** marca el día como incompleto para que no cuente en el mantenimiento real (5.8).
+- **Mantenimiento real:** cuando hay datos suficientes, la app propone un objetivo nuevo de calorías y tú lo aceptas o no. Nunca lo cambia sola.
 
 ---
 
@@ -240,13 +379,17 @@ Común a los dos modos:
 - **'time'** (plancha): cifra principal = mejor tiempo.
 - El gráfico muestra la cifra principal por semana.
 
-### 5.3 Sugerencia "hoy prueba"
+### 5.3 Sugerencia "hoy prueba" (v1.1: progresión doble)
 
-- Si en la última sesión del ejercicio se hicieron todas las series con las repeticiones objetivo (o, sin objetivo, las mismas repeticiones en todas):
-  - 'weight_reps': sugerir + `weightStepKg`.
-  - 'reps': sugerir +1 repetición.
-  - 'time': sugerir +5 s.
-- Si no: sugerir repetir lo mismo.
+- **'weight_reps'** (mancuernas y máquina): cada ejercicio tiene un rango (`repMin`–`repMax`, por defecto 8–12).
+  - Si en la última sesión hiciste `repMax` en todas las series: sube el peso un paso (`stepKg`, o 1 placa en la máquina) y vuelve a `repMin`.
+  - Si no: el mismo peso y +1 repetición en las series que no llegaron al máximo.
+  - Si quedaste por debajo de `repMin` dos sesiones seguidas: baja el peso un paso.
+  - Una placa de 10 lb es un salto grande en ejercicios pequeños (bíceps, tríceps, laterales); por eso su rango por defecto es 10–15.
+  - **Techo de la máquina:** con las 10 placas y `repMax` en todas las series, sugiere bajar más despacio (3 s), una pausa arriba, hacerlo a una mano o añadir una pesa pequeña sobre la columna.
+- **'reps'** (propio peso): +1 repetición. A partir de 20 seguidas, sugiere una variante más difícil o el ejercicio equivalente con carga.
+- **'time':** +5 s. Pasado 1:30 en plancha, sugiere una variante más difícil.
+- Sin datos de la última vez: el objetivo de la rutina, si lo hay.
 
 ### 5.4 Récords
 
@@ -257,6 +400,77 @@ Común a los dos modos:
 ### 5.5 Comparativas
 
 - Semana contra la semana anterior y mes contra el mes anterior: entrenos, series, repeticiones totales y volumen.
+
+### 5.6 Cuerpo (v1.1)
+
+- **Edad:** desde `birthDate`, al día de hoy.
+- **Cintura / estatura:** cintura ÷ estatura. Por debajo de 0,5 es lo saludable. Es la cifra más fiable de esta sección.
+- **% de grasa estimado** (método de la Marina de EE. UU., medidas en cm, logaritmo en base 10):
+  - Hombre: 495 / (1,0324 − 0,19077 × log(cintura − cuello) + 0,15456 × log(estatura)) − 450
+  - Mujer: 495 / (1,29579 − 0,35004 × log(cintura + cadera − cuello) + 0,22100 × log(estatura)) − 450
+  - Dónde medir: hombre, cintura a la altura del ombligo; mujer, cintura en la parte más estrecha y cadera en la más ancha; cuello justo debajo de la nuez. Siempre en ayunas y relajado.
+  - Tiene un error de unos ±3 puntos: se muestra redondeado ("≈ 18 %") y lo que importa es la tendencia.
+- **Kg de grasa** = peso medio de la semana × % de grasa. **Kg magros** = peso − kg de grasa. En una recomposición, el primero baja y el segundo sube o se mantiene.
+- El IMC no se muestra: no distingue músculo de grasa.
+
+### 5.7 Objetivos de comida (v1.1)
+
+- **Gasto en reposo** (Mifflin-St Jeor): 10 × peso (kg) + 6,25 × estatura (cm) − 5 × edad, más 5 en hombres o menos 161 en mujeres.
+- **Mantenimiento estimado** = gasto en reposo × `activity`.
+- **Calorías objetivo** = mantenimiento × (1 + `kcalAdjust` / 100). En recomposición, −10 %. Si `kcalTarget` tiene valor, manda ese.
+- **Proteína** = `proteinPerKg` × peso medio de la semana (2 g/kg por defecto).
+- **Grasa:** al menos 0,8 g/kg. **Carbohidratos:** el resto de las calorías.
+- Esta estimación puede fallar por 200–300 kcal; para eso está 5.8.
+
+### 5.8 Mantenimiento real (v1.1)
+
+- Hace falta: al menos 14 días con comida completa (más de 1.000 kcal anotadas y sin marcar como incompletos) y 8 pesajes dentro de los últimos 21 días.
+- Mantenimiento real = media de calorías de esos días − (cambio de la tendencia del peso en kg × 7.700 / días de la ventana).
+- La tendencia del peso es la recta que mejor se ajusta a los pesajes de la ventana, no el primero contra el último: el peso de un día sube y baja por el agua y la comida.
+- Se recalcula una vez por semana. Si el objetivo que resulta difiere más de 100 kcal del actual, la app lo propone en Comida (4.6).
+
+### 5.9 Lectura de la recomposición (v1.1)
+
+Mira las últimas 4 semanas y necesita al menos 2 semanas de datos. Señales:
+- **Peso:** cambio semanal de la tendencia. Estable: entre −0,25 y +0,25 kg por semana. Baja rápido: más de 0,5 kg por semana.
+- **Cintura:** contra la medida de hace unas 4 semanas. Cuenta a partir de 0,5 cm; menos es error de medida.
+- **Fuerza:** índice de fuerza (5.10). Sube: +2 % o más. Estancada: entre −2 % y +2 %.
+
+| Peso | Cintura | Fuerza | Veredicto |
+|---|---|---|---|
+| Estable o baja poco | Baja | Sube o se mantiene | ✅ Recomposición en marcha |
+| Sube poco | Estable | Sube | ✅ Ganando músculo |
+| Baja rápido | Baja | Baja o estancada | ⚠️ Puedes estar perdiendo músculo: come un poco más y revisa la proteína |
+| Sube | Sube | Cualquiera | ⚠️ Estás ganando grasa: baja un poco las calorías |
+| Estable | Estable | Estancada 3 semanas o más | 🔸 Estancado: revisa la progresión, la proteína y el sueño |
+| Faltan datos | | | Dice cuál falta: "Pésate más días" o "Toca una medida nueva" |
+
+Cualquier otra combinación: "Sin cambios claros todavía", con las tres señales a la vista. Los cortes son un punto de partida y se ajustan con el uso.
+
+### 5.10 Índice de fuerza (v1.1)
+
+- Para cada ejercicio, su cifra principal (5.2) de las 2 últimas semanas contra la de hace 4 semanas (o contra las 2 primeras desde el día 0, en "desde el día 0"), en %.
+- El índice es la media de esos %, solo con los ejercicios hechos en los dos periodos. Hacen falta al menos 3.
+- "Desde el día 0" compara además la prueba de fuerza inicial (4.0) con la última.
+
+### 5.11 Pautas (v1.1)
+
+Reglas fijas, sin internet. En Hoy se ve la primera que aplique; en Progreso, todas:
+1. Entreno sin terminar de otro día: "Tienes un entreno sin terminar del martes: termínalo o bórralo".
+2. Aviso de respaldo (2.3).
+3. Más de 4 semanas sin medidas: "Toca medir y hacer fotos".
+4. Proteína por debajo del 80 % del objetivo en 3 de los últimos 7 días: "Te está faltando proteína".
+5. Entrenos de la semana por debajo del objetivo: "Llevas 2 de 4; te quedan 3 días".
+6. Menos de 4 pesajes en la semana: "Pésate más días: con 4 o más la media es fiable".
+7. A partir del jueves, un músculo con menos de 10 series en la semana: "Espalda: 6 series esta semana; apunta a 10–20".
+8. Un ejercicio sin mejorar en 3 sesiones seguidas: "Press de pecho lleva 3 sesiones igual: prueba +1 repetición o descansa más entre series".
+9. Más de 8 semanas desde la última prueba de fuerza: "Repite la prueba de fuerza".
+10. El veredicto de 5.9 cuando es ⚠️ o 🔸.
+
+### 5.12 Turno de rutinas y series por músculo (v1.1)
+
+- **Turno:** `settings.cycle` guarda las rutinas en orden (Torso A, Pierna A, Torso B, Pierna B). "Hoy toca" es la siguiente a la última hecha del turno, sin mirar el día de la semana: saltarse un día no descuadra nada. La rutina extra (`extraRoutineId`) se sugiere solo cuando ya cumpliste el objetivo de la semana.
+- **Series por músculo:** cada serie hecha cuenta 1 para el grupo de su ejercicio. Por semana: menos de 10 es poco, de 10 a 20 es lo recomendado, más de 20 es mucho.
 
 ---
 
@@ -298,41 +512,79 @@ Reglas para los tres:
 
 ---
 
-## 7. Ejercicios precargados
+## 7. Ejercicios y alimentos precargados
 
-| Ejercicio | Tipo | Grupo |
-|---|---|---|
-| Flexiones | reps | Empuje |
-| Flexiones inclinadas | reps | Empuje |
-| Fondos en silla | reps | Empuje |
-| Press de hombros con mancuernas | weight_reps | Empuje |
-| Press de pecho en el suelo con mancuernas | weight_reps | Empuje |
-| Remo con mancuerna | weight_reps | Tirón |
-| Curl de bíceps con mancuernas | weight_reps | Tirón |
-| Superman | reps | Tirón |
-| Sentadillas | reps | Piernas |
-| Sentadilla con salto | reps | Piernas |
-| Sentadilla goblet | weight_reps | Piernas |
-| Sentadilla búlgara | weight_reps | Piernas |
-| Zancadas | reps | Piernas |
-| Zancada lateral | weight_reps | Piernas |
-| Peso muerto rumano con mancuernas | weight_reps | Piernas |
-| Puente de glúteo | reps | Piernas |
-| Puente de glúteo a una pierna | reps | Piernas |
-| Sentadilla isométrica en pared | time | Piernas |
-| Plancha | time | Core |
-| Plancha lateral | time | Core |
-| Abdominales (crunch) | reps | Core |
-| Elevación de piernas | reps | Core |
-| Burpees | reps | Cuerpo completo |
+### 7.1 Ejercicios (v1.1: grupos por músculo, máquina y más mancuernas)
+
+| Ejercicio | Tipo | Carga | Grupo (v1.1) | Rango |
+|---|---|---|---|---|
+| Flexiones | reps | — | Pecho | — |
+| Flexiones inclinadas | reps | — | Pecho | — |
+| Fondos en silla | reps | — | Tríceps | — |
+| Press de hombros con mancuernas | weight_reps | kg | Hombros | 8–12 |
+| Press de pecho en el suelo con mancuernas | weight_reps | kg | Pecho | 8–12 |
+| Remo con mancuerna | weight_reps | kg | Espalda | 8–12 |
+| Curl de bíceps con mancuernas | weight_reps | kg | Bíceps | 10–15 |
+| Superman | reps | — | Espalda | — |
+| Sentadillas | reps | — | Cuádriceps | — |
+| Sentadilla con salto | reps | — | Cuádriceps | — |
+| Sentadilla goblet | weight_reps | kg | Cuádriceps | 8–12 |
+| Sentadilla búlgara | weight_reps | kg | Cuádriceps | 8–12 |
+| Zancadas | reps | — | Cuádriceps | — |
+| Zancada lateral | weight_reps | kg | Cuádriceps | 8–12 |
+| Peso muerto rumano con mancuernas | weight_reps | kg | Femoral y glúteo | 8–12 |
+| Puente de glúteo | reps | — | Femoral y glúteo | — |
+| Puente de glúteo a una pierna | reps | — | Femoral y glúteo | — |
+| Sentadilla isométrica en pared | time | — | Cuádriceps | — |
+| Plancha | time | — | Core | — |
+| Plancha lateral | time | — | Core | — |
+| Abdominales (crunch) | reps | — | Core | — |
+| Elevación de piernas | reps | — | Core | — |
+| Burpees | reps | — | Cuerpo completo | — |
+| **Nuevos, máquina** | | | | |
+| Jalón al pecho | weight_reps | placas | Espalda | 8–12 |
+| Jalón con agarre estrecho | weight_reps | placas | Espalda | 8–12 |
+| Remo sentado en polea baja | weight_reps | placas | Espalda | 8–12 |
+| Press de pecho en máquina | weight_reps | placas | Pecho | 8–12 |
+| Aperturas en contractor | weight_reps | placas | Pecho | 10–15 |
+| Extensión de tríceps en polea alta | weight_reps | placas | Tríceps | 10–15 |
+| Curl de bíceps en polea baja | weight_reps | placas | Bíceps | 10–15 |
+| Elevación lateral en polea baja | weight_reps | placas | Hombros | 10–15 |
+| Face pull en polea alta | weight_reps | placas | Hombros | 12–15 |
+| Extensión de cuádriceps | weight_reps | placas | Cuádriceps | 10–15 |
+| Curl femoral en máquina | weight_reps | placas | Femoral y glúteo | 10–15 |
+| Crunch en polea alta | weight_reps | placas | Core | 10–15 |
+| **Nuevos, mancuernas** | | | | |
+| Elevaciones laterales con mancuernas | weight_reps | kg | Hombros | 10–15 |
+| Pájaros con mancuernas | weight_reps | kg | Hombros | 10–15 |
+| Curl martillo | weight_reps | kg | Bíceps | 10–15 |
+| Extensión de tríceps sobre la cabeza con mancuerna | weight_reps | kg | Tríceps | 10–15 |
+| Hip thrust con mancuerna | weight_reps | kg | Femoral y glúteo | 8–12 |
 
 Cualquier ejercicio se puede editar, archivar o crear nuevo desde Ajustes.
+
+- Los de máquina dependen del modelo: al armar las rutinas (fase 2) se revisa cuáles se pueden hacer en la tuya, y los que no, se archivan. El face pull necesita una cuerda o un agarre para la polea.
+- En la máquina, los kg no son el peso real que mueves (las poleas lo cambian), pero son siempre los mismos para cada ejercicio, y eso basta para ver el progreso.
+
+### 7.2 Alimentos precargados (v1.1)
+
+Unos 100 alimentos comunes en Medellín, de tienda, supermercado y carnicería. Valores por 100 g sacados de la **Tabla de Composición de Alimentos Colombianos del ICBF**; si falta alguno, de USDA FoodData Central. Cada alimento dice si es crudo o cocido (el arroz o la carne cambian mucho de uno a otro) y trae porciones caseras.
+
+- **Carnes (carnicería):** pechuga de pollo, muslo y contramuslo, carne molida de res, posta, bola, sobrebarriga, lomo de cerdo, costilla de cerdo, chicharrón, chorizo antioqueño, morcilla e hígado. Porción "1 libra" = 500 g, como se vende en Colombia (no la libra de 453 g de la máquina).
+- **Huevos y lácteos:** huevo, clara, leche entera y deslactosada, queso campesino, quesito antioqueño, cuajada, kumis, yogur griego y mantequilla.
+- **Granos y harinas:** arroz blanco (crudo y cocido), fríjol cargamanto, lentejas, garbanzos, arveja, avena en hojuelas, arepa de maíz blanco (delgada y antioqueña), arepa de chócolo, pan blanco, pan integral, pandebono, buñuelo y empanada.
+- **Tubérculos y plátano:** papa pastusa, papa criolla, yuca, plátano maduro y verde, patacón y tajadas de maduro.
+- **Frutas:** banano, mango, guayaba, papaya, piña, mora, lulo, maracuyá, tomate de árbol, aguacate, mandarina y fresas.
+- **Verduras:** tomate, cebolla, zanahoria, lechuga, repollo, ahuyama, brócoli y habichuela.
+- **Despensa:** atún en lata (en agua y en aceite), sardinas, aceite, panela, azúcar, chocolate de mesa, café, mantequilla de maní y salchicha.
+- **Platos típicos, como recetas que puedes editar:** bandeja paisa, calentado, sancocho, arroz con pollo y mazamorra con panela.
+- **Productos de marca** (de supermercado): no se precargan. Se crean una vez desde la tabla nutricional de la etiqueta, que suele traer los valores por 100 g.
 
 ---
 
 ## 8. Fases de trabajo
 
-**Fase 1 · Poder registrar desde el primer día** (lo primero, para empezar a entrenar con la app cuanto antes)
+**Fase 1 · Poder registrar desde el primer día** ✅ terminada y publicada
 1. Esqueleto copiado de Mis Finanzas con los cambios 2.1 y 2.2. Repositorio propio en GitHub y publicación en GitHub Pages.
 2. Estructura de datos, guardado y ejercicios precargados.
 3. Pantalla Hoy: peso de hoy, entreno libre, repetir el último y rutinas.
@@ -342,20 +594,41 @@ Cualquier ejercicio se puede editar, archivar o crear nuevo desde Ajustes.
 7. Ajustes: modo de registro, ejercicios, rutinas y respaldo (JSON y CSV) con el aviso de 7 días.
 8. Estilo A.
 
-**Fase 2 · Ver el progreso**
-1. Pantalla Progreso: periodos, cifras, peso corporal, por ejercicio y medidas.
-2. Récords y sugerencia "hoy prueba".
-3. Comparativas semana contra semana y mes contra mes.
+**Fase 1b · Modo claro / oscuro y botón "Buscar actualización"** ✅ terminada
 
-**Fase 3 · Estilos**
+**Fase 2 · Perfil y entreno con máquina** (v1.1)
+1. Migración a la versión 2 (3.1).
+2. Bienvenida: perfil, objetivo, punto de partida y prueba de fuerza (4.0). Perfil editable en Ajustes.
+3. Medidas con cuello y cadera, y la ayuda de dónde medir.
+4. Grupos por músculo, ejercicios de máquina y de mancuernas (7.1), carga en placas y subida por ejercicio. Revisar en tu máquina qué ejercicios se pueden hacer.
+5. Progresión doble en la sugerencia "hoy prueba" (5.3) y récords (5.4).
+6. Rutinas Torso A, Pierna A, Torso B, Pierna B y la extra, y el turno con "Hoy toca" (5.12).
+
+**Fase 3 · Comida** (v1.1)
+1. Clave aparte, respaldo y CSV (3.2, 2.3).
+2. Alimentos precargados (7.2), y crear alimentos y recetas.
+3. Pestaña Comida: bloques, comidas guardadas, día tipo, copiar de ayer y añadido rápido (4.6).
+4. Objetivos de calorías y macros (5.7), y el resumen en Hoy.
+
+**Fase 4 · Progreso** (antes fase 2)
+1. Pantalla Progreso: periodos, cifras, peso corporal, por ejercicio y medidas.
+2. Tu recomposición: veredicto (5.9), cuerpo (5.6), índice de fuerza (5.10) y "desde el día 0".
+3. Pautas (5.11) en Progreso y la pauta del día en Hoy.
+4. Mantenimiento real (5.8) y propuesta de objetivo nuevo.
+5. Series por músculo y comparativas semana contra semana y mes contra mes.
+
+**Fase 5 · Estilos** (antes fase 3)
 1. Estilos B y C, y el selector en Ajustes.
 2. Revisar todas las pantallas en los tres estilos.
 
 **Más adelante (ideas, no comprometidas)**
+- Escanear el código de barras de productos (base abierta Open Food Facts; necesita internet y cámara).
 - Recordatorio para pesarse o para hacer la copia.
 - Copia automática en Google Drive o iCloud (en Mis Finanzas también estaba pendiente).
-- Cardio (tiempo y km), sueño y alimentación.
-- Cuando haya un plan de entreno fijo, crearlo como rutinas.
+- Cardio (tiempo y km) y sueño.
+- Pasar los datos a IndexedDB si se acercan al límite de localStorage (2.4).
+
+**Pendiente de definir:** tipo de mancuernas y peso máximo.
 
 ---
 
