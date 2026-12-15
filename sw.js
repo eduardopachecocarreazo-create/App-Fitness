@@ -1,8 +1,10 @@
-const CACHE_NAME = 'app-fitness-2026-12-15-d26416cd';
+const CACHE_NAME = 'app-fitness-2026-12-15-cb2b6d7e';
 
 // Solo se borran las cachés viejas de ESTA app (prefijo 'app-fitness-'). Mis Finanzas
 // vive en el mismo dominio de GitHub Pages con sus propias cachés: no hay que tocarlas.
 const CACHE_PREFIX = 'app-fitness-';
+// Las fuentes de Google van aparte y sobreviven a las actualizaciones (no cambian con la app).
+const FONT_CACHE = 'app-fitness-fonts-v1';
 
 // Archivos propios de la app (app shell)
 const APP_SHELL = [
@@ -30,7 +32,7 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((names) =>
       Promise.all(names
-        .filter((n) => n.startsWith(CACHE_PREFIX) && n !== CACHE_NAME)
+        .filter((n) => n.startsWith(CACHE_PREFIX) && n !== CACHE_NAME && n !== FONT_CACHE)
         .map((n) => caches.delete(n)))
     )
   );
@@ -39,8 +41,11 @@ self.addEventListener('activate', (event) => {
 
 // Estrategia:
 // - Archivos propios (mismo origen): cache-first, para que abra al instante y sin internet.
-// - Recursos externos (fuentes de Google): network-first con respaldo en caché, así se
-//   guardan la primera vez que hay internet y luego funcionan sin conexión.
+// - Fuentes de Google: primero la copia guardada. La hoja de estilos de las fuentes frena
+//   el arranque hasta que llega, así que nunca se espera a la red si ya está guardada
+//   (con señal débil la app se quedaba en "Cargando…"). Esa hoja se renueva de fondo para
+//   la próxima vez; los archivos de letra no cambian nunca y no se vuelven a pedir.
+const keepable = (res) => res && (res.ok || res.type === 'opaque');
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
@@ -62,13 +67,15 @@ self.addEventListener('fetch', (event) => {
     );
   } else {
     event.respondWith(
-      fetch(req)
-        .then((res) => {
-          const clone = res.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(req, clone));
+      caches.open(FONT_CACHE).then((cache) => cache.match(req).then((cached) => {
+        const fresh = fetch(req).then((res) => {
+          if (keepable(res)) cache.put(req, res.clone());
           return res;
-        })
-        .catch(() => caches.match(req))
+        });
+        if (!cached) return fresh.catch(() => caches.match(req));
+        if (url.hostname === 'fonts.googleapis.com') event.waitUntil(fresh.catch(() => {}));
+        return cached;
+      }))
     );
   }
 });
