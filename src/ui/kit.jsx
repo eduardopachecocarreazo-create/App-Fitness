@@ -1,6 +1,6 @@
 // Piezas de interfaz reutilizables: botones, tarjetas, hojas inferiores, campos numéricos…
 
-import React, { useContext, useEffect, useRef, useState } from 'react';
+import React, { useContext, useEffect, useId, useRef, useState } from 'react';
 import { X, Minus, Plus } from 'lucide-react';
 import { useTheme, ThemeContext, fieldTheme } from './theme';
 import { parseNum } from '../lib/data';
@@ -79,18 +79,19 @@ export function IconBtn({ icon: Icon, label, onClick, style, color, size = 44, d
 
 // ---------- contenedores ----------
 // Tarjeta. En el estilo B no hay cajas: cada sección va separada por una línea.
-// `hero`: la cifra principal sobre el bloque de color (B y C); en A es una tarjeta normal.
+// `hero`: la cifra principal sobre el bloque de color (B, C y D; en D con degradado);
+// en A es una tarjeta normal.
 export function Card({ children, style, onClick, as, hero }) {
   const t = useTheme();
   const ruled = t.sections === 'ruled';
   let base = ruled
     ? { background: 'transparent', border: 'none', borderTop: `1px solid ${t.line}`, borderRadius: 0, padding: '16px 0', color: t.text }
-    : { background: t.surface, border: `${t.borderWidth}px solid ${t.border}`, borderRadius: t.radius, padding: 16, color: t.text };
+    : { background: t.cardBg, border: `${t.borderWidth}px solid ${t.border}`, borderRadius: t.radius, padding: 16, color: t.text, boxShadow: t.cardShadow };
   let extra = style;
   if (hero && t.field) {
     base = {
-      background: t.field, color: t.fieldText, border: 'none', borderRadius: ruled ? 0 : t.radius,
-      padding: 16, margin: ruled ? '0 -16px' : 0,
+      background: t.fieldBg, color: t.fieldText, border: 'none', borderRadius: ruled ? 0 : t.radius,
+      padding: 16, margin: ruled ? '0 -16px' : 0, boxShadow: t.heroShadow,
     };
     // En el bloque de color no se usan bordes de acento.
     if (style) { const { borderColor, ...rest } = style; extra = rest; }
@@ -142,11 +143,48 @@ export function Segmented({ options, value, onChange, label }) {
         return (
           <button key={o.value} type="button" role="radio" aria-checked={active} onClick={() => onChange(o.value)}
             style={{ minHeight: 40, padding: '6px 8px', border: 'none', borderRadius: 10, fontSize: 14, fontWeight: 600,
-              background: active ? (t.name === 'C' ? t.text : t.surfaceAlt) : 'transparent', color: active ? (t.name === 'C' ? t.bg : t.accentInk) : t.muted }}>
+              background: active ? (t.name === 'C' ? t.text : t.name === 'D' ? t.accent : t.surfaceAlt) : 'transparent',
+              color: active ? (t.name === 'C' ? t.bg : t.name === 'D' ? t.accentText : t.accentInk) : t.muted }}>
             {o.label}
           </button>
         );
       })}
+    </div>
+  );
+}
+
+// Anillo de progreso (estilo D): `value` sobre `target`, con lo que vaya en `children`
+// en el centro (en tinta, nunca del color del anillo). Pasado el 105 % con `warn`, rojo.
+export function Ring({ value, target, size = 96, stroke = 10, warn, children, label }) {
+  const t = useTheme();
+  const gid = `rg${useId().replace(/:/g, '')}`;
+  const r = (size - stroke) / 2;
+  const c = 2 * Math.PI * r;
+  const pct = target ? Math.max(0, Math.min(1, value / target)) : 0;
+  const over = warn && target && value > target * 1.05;
+  const color = over ? t.danger : t.ringStops ? `url(#${gid})` : t.mark;
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, minWidth: 0 }}>
+      <div style={{ position: 'relative', width: size, height: size, flex: 'none' }}>
+        <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden="true" style={{ display: 'block', transform: 'rotate(-90deg)' }}>
+          {t.ringStops ? (
+            <defs>
+              <linearGradient id={gid} x1="0" y1="0" x2="1" y2="1">
+                {t.ringStops.map((st, i) => <stop key={st} offset={`${(i / (t.ringStops.length - 1)) * 100}%`} stopColor={st} />)}
+              </linearGradient>
+            </defs>
+          ) : null}
+          <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={t.surfaceAlt} strokeWidth={stroke} />
+          {pct > 0 ? (
+            <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={color} strokeWidth={stroke} strokeLinecap="round"
+              strokeDasharray={`${Math.max(0.01, c * pct)} ${c}`} />
+          ) : null}
+        </svg>
+        <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center', lineHeight: 1.05 }}>
+          {children}
+        </div>
+      </div>
+      {label ? <div style={{ fontSize: 12, color: t.muted, textAlign: 'center' }}>{label}</div> : null}
     </div>
   );
 }

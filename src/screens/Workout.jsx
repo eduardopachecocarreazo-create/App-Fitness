@@ -129,7 +129,7 @@ export default function Workout({ sessionId, onClose, onFinished }) {
   const header = (
     <header style={{ position: 'sticky', top: 0, zIndex: 5, background: t.bg, paddingTop: 'env(safe-area-inset-top)' }}>
     <ThemeContext.Provider value={headTheme}>
-    <div style={{ background: t.field || t.bg, color: headTheme.text, padding: '8px 12px 12px 4px', display: 'flex', flexDirection: 'column', gap: 10 }}>
+    <div style={{ background: t.fieldBg || t.bg, color: headTheme.text, padding: '8px 12px 12px 4px', display: 'flex', flexDirection: 'column', gap: 10 }}>
       <Row gap={6}>
         <IconBtn icon={ChevronDown} label={editMode ? 'Volver' : 'Minimizar el entreno'} onClick={onClose} />
         <div style={{ flex: 1, minWidth: 0 }}>
@@ -504,7 +504,7 @@ function RestBar({ session, now }) {
   const small = { height: 44, padding: '0 12px', borderRadius: t.btnRadius, border: 'none', background: t.surfaceAlt, color: t.text, fontSize: 13, fontWeight: 600 };
   return (
     <div role="timer" aria-label="Descanso"
-      style={{ position: 'fixed', left: 0, right: 0, bottom: 0, zIndex: 20, background: t0.field || t.surface, color: t.text,
+      style={{ position: 'fixed', left: 0, right: 0, bottom: 0, zIndex: 20, background: t0.fieldBg || t.surface, color: t.text,
         borderTop: t0.field ? 'none' : `1px solid ${t.border}`,
         padding: '12px 16px calc(12px + env(safe-area-inset-bottom))' }}>
       <div style={{ maxWidth: 640, margin: '0 auto', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>

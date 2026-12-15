@@ -47,6 +47,7 @@ function storageText(data, food) {
 }
 
 const STYLE_NOTES = {
+  D: 'Negro y neón, con degradados y anillos de progreso. El de entrenar.',
   A: 'Oscuro y dorado, con títulos de libro. El de Mis Finanzas.',
   B: 'Blanco, letra geométrica y un bloque de color para la cifra principal.',
   C: 'Póster de gym: títulos en mayúsculas, bordes gruesos y colores fuertes.',
@@ -57,7 +58,7 @@ function StyleTile({ styleKey, settings, mode, active, onPick }) {
   const t = useTheme();
   const pt = makeTheme({ ...settings, style: styleKey, mode });
   const block = pt.field
-    ? { background: pt.field, color: pt.fieldText, border: styleKey === 'C' ? `2px solid ${pt.border}` : 'none' }
+    ? { background: pt.fieldBg, color: pt.fieldText, border: styleKey === 'C' ? `2px solid ${pt.border}` : 'none' }
     : { background: pt.surface, color: pt.accentInk, border: `1px solid ${pt.border}` };
   return (
     <button type="button" role="radio" aria-checked={active} aria-label={STYLES[styleKey].label} onClick={onPick}
@@ -252,7 +253,7 @@ export default function Ajustes({ onStartTest, onRepeatOnboarding }) {
         </div>
         <div>
           <Label>Estilo</Label>
-          <div role="radiogroup" aria-label="Estilo" style={{ display: 'flex', gap: 8 }}>
+          <div role="radiogroup" aria-label="Estilo" style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8 }}>
             {Object.keys(STYLES).map((key) => (
               <StyleTile key={key} styleKey={key} settings={s} mode={t.mode} active={style === key} onPick={() => setSetting({ style: key })} />
             ))}
@@ -268,7 +269,7 @@ export default function Ajustes({ onStartTest, onRepeatOnboarding }) {
               return (
                 <button key={a.key} type="button" role="radio" aria-checked={active} aria-label={a.label} onClick={() => setSetting({ [accentKey]: a.key })}
                   style={{ width: 44, height: 44, borderRadius: 22, border: active ? `2px solid ${t.text}` : `2px solid ${t.surface}`,
-                    background: a.color, boxShadow: `0 0 0 1px ${t.border}`, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', color: ink }}>
+                    background: a.bg || a.color, boxShadow: `0 0 0 1px ${t.border}`, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', color: ink }}>
                   {active ? <Check size={18} aria-hidden="true" /> : null}
                 </button>
               );

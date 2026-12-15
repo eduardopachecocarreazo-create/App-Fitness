@@ -1,6 +1,7 @@
 // Estilos de la app como "tokens" (plan, sección 6). Todas las pantallas leen de aquí.
-// Tres estilos, cada uno en oscuro y en claro:
-//   A · Familia Mis Finanzas (oscuro y dorado, por defecto)
+// Cuatro estilos, cada uno en oscuro y en claro:
+//   D · Deportivo (negro y neón, degradados y anillos de progreso; por defecto)
+//   A · Familia Mis Finanzas (oscuro y dorado)
 //   B · Blanco y menta (Space Grotesk, secciones separadas por líneas, botones píldora)
 //   C · Póster de gym (Barlow Condensed en mayúsculas, bordes negros de 2 px)
 //
@@ -8,7 +9,8 @@
 //   accent / accentText  relleno de botones principales y el texto encima
 //   accentInk            el acento como texto o icono sobre la tarjeta (≥ 4,5:1)
 //   mark                 barras, gráficos y progreso (≥ 3:1)
-//   field / fieldText    bloque de color de la cifra principal (B y C)
+//   field / fieldText    bloque de color de la cifra principal (B, C y D)
+//   fieldBg              el fondo de ese bloque (en D, un degradado)
 // accentInk y mark se calculan con el contraste real: si el color elegido no se lee
 // sobre el fondo (la menta o el amarillo sobre blanco), se usa la tinta.
 
@@ -51,7 +53,19 @@ export const ACCENTS_C = {
   pink: { label: 'Rosa', color: '#FF6FAE' },
 };
 
+// D: neones con su degradado (la tinta se lee sobre los tres tonos) y, para fondo claro,
+// un tono más oscuro del mismo color para textos (≥ 4,5:1) y barras (≥ 3:1).
+export const ACCENTS_D = {
+  lime: { label: 'Lima', color: '#C6FF3D', grad: ['#D9FF5C', '#9CF54F', '#3DDC6E'], light: { ink: '#587F18', mark: '#719D21' } },
+  cyan: { label: 'Cian', color: '#2EF2DC', grad: ['#7CFFEA', '#2EE6E0', '#3DB8FF'], light: { ink: '#137E7A', mark: '#1B9E95' } },
+  orange: { label: 'Naranja', color: '#FF7A2E', grad: ['#FFB23D', '#FF7A2E', '#FF4A3D'], light: { ink: '#BC541E', mark: '#E36A28' } },
+  magenta: { label: 'Magenta', color: '#FF4FD8', grad: ['#FF8AE2', '#FF4FD8', '#C04BFF'], light: { ink: '#BF37A7', mark: '#EE49CB' } },
+};
+const gradCss = (g) => `linear-gradient(135deg, ${g[0]} 0%, ${g[1]} 55%, ${g[2]} 100%)`;
+
+// En este orden salen en Ajustes.
 export const STYLES = {
+  D: { label: 'D · Deportivo', short: 'Deportivo', accentKey: 'accentD', defaultAccent: 'lime' },
   A: { label: 'A · Familia Mis Finanzas', short: 'Mis Finanzas', accentKey: 'accent', defaultAccent: 'gold' },
   B: { label: 'B · Blanco y menta', short: 'Blanco y menta', accentKey: 'accentB', defaultAccent: 'mint' },
   C: { label: 'C · Póster de gym', short: 'Póster de gym', accentKey: 'accentC', defaultAccent: 'orange' },
@@ -60,6 +74,7 @@ export const STYLES = {
 export function accentOptions(style, mode) {
   if (style === 'B') return Object.entries(FIELDS_B).map(([k, v]) => ({ key: k, label: v.label, color: v.color }));
   if (style === 'C') return Object.entries(ACCENTS_C).map(([k, v]) => ({ key: k, label: v.label, color: v.color }));
+  if (style === 'D') return Object.entries(ACCENTS_D).map(([k, v]) => ({ key: k, label: v.label, color: v.color, bg: gradCss(v.grad) }));
   return Object.entries(ACCENTS).map(([k, v]) => ({ key: k, label: v.label, color: v[mode === 'light' ? 'light' : 'dark'].accent }));
 }
 
@@ -86,6 +101,20 @@ const NEUTRALS = {
       bg: '#FFFFFF', surface: '#FFFFFF', surfaceAlt: '#F3F3F5', border: '#E6E6EA', line: '#E6E6EA',
       text: '#0B0B10', muted: '#5E5E6A', accentText: '#FFFFFF', danger: '#B3261E',
       shadow: '0 8px 24px rgba(11,11,16,0.12)', scrim: 'rgba(11,11,16,0.4)',
+    },
+  },
+  D: {
+    dark: {
+      bg: '#0A0A0B', surface: '#151618', surfaceAlt: '#212328', border: '#25272B', line: '#24262A',
+      text: '#F5F7F2', muted: '#9A9EA6', accentText: '#0A0A0B', danger: '#FF7A6B',
+      shadow: '0 8px 24px rgba(0,0,0,0.55)', scrim: 'rgba(0,0,0,0.65)',
+      cardBg: 'linear-gradient(180deg, #191A1D 0%, #131416 100%)', cardShadow: 'none',
+    },
+    light: {
+      bg: '#F1F2ED', surface: '#FFFFFF', surfaceAlt: '#ECEDE7', border: '#E4E5DF', line: '#E9EAE4',
+      text: '#0A0A0B', muted: '#5B5F66', accentText: '#C6FF3D', danger: '#C0261A',
+      shadow: '0 8px 24px rgba(10,10,11,0.12)', scrim: 'rgba(10,10,11,0.4)',
+      cardBg: '#FFFFFF', cardShadow: '0 1px 2px rgba(10,10,11,0.04), 0 6px 18px rgba(10,10,11,0.06)',
     },
   },
   C: {
@@ -116,6 +145,10 @@ const SHAPES = {
     display: { fontFamily: '"Barlow Condensed", "Arial Narrow", Inter, sans-serif', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.01em' },
     displayScale: 1.22, radius: 14, btnRadius: 10, borderWidth: 2, sections: 'cards', segmented: 'pill',
   },
+  D: {
+    display: { fontFamily: 'Inter, -apple-system, system-ui, sans-serif', fontWeight: 800, letterSpacing: '-0.025em' },
+    displayScale: 1.08, radius: 22, btnRadius: 16, borderWidth: 1, sections: 'cards', segmented: 'pill',
+  },
 };
 
 // Ajuste 'dark' | 'light' | 'system' → modo real. 'system' sigue al iPhone.
@@ -125,6 +158,11 @@ export const resolveMode = (setting, systemMode) =>
 export function makeTheme(settings, systemMode) {
   const s = settings || {};
   const style = STYLES[s.style] ? s.style : 'A';
+  let fieldBg = null;
+  let stops = null;
+  let inkOverride = null;
+  let markOverride = null;
+  let heroShadow = 'none';
   const mode = resolveMode(s.mode, systemMode);
   const n = NEUTRALS[style][mode];
   const shape = SHAPES[style];
@@ -141,15 +179,34 @@ export function makeTheme(settings, systemMode) {
     // En claro los botones son de tinta (el bloque de color va aparte); en oscuro, del color.
     accent = mode === 'light' ? n.text : field;
     accentText = mode === 'light' ? '#FFFFFF' : '#0B0B10';
-  } else {
+  } else if (style === 'C') {
     field = (ACCENTS_C[s.accentC] || ACCENTS_C.orange).color;
     accent = field;
+  } else {
+    // D: en oscuro, botones de neón con tinta; en claro, botones de tinta con el neón encima.
+    const a = ACCENTS_D[s.accentD] || ACCENTS_D.lime;
+    field = a.color;
+    fieldBg = gradCss(a.grad);
+    stops = a.grad;
+    if (mode === 'dark') {
+      accent = a.color;
+      heroShadow = `0 14px 36px -14px ${a.grad[2]}AA`;
+    } else {
+      accent = n.text;
+      accentText = a.color;
+      inkOverride = a.light.ink;
+      markOverride = a.light.mark;
+      heroShadow = `0 12px 28px -14px ${a.grad[2]}CC`;
+    }
   }
-  const accentInk = contrast(accent, n.surface) >= 4.5 ? accent : n.text;
-  const mark = contrast(accent, n.surface) >= 3 ? accent : n.text;
+  const accentInk = inkOverride || (contrast(accent, n.surface) >= 4.5 ? accent : n.text);
+  const mark = markOverride || (contrast(accent, n.surface) >= 3 ? accent : n.text);
   const fieldText = field ? (contrast(field, '#0B0B10') >= contrast(field, '#FFFFFF') ? '#0B0B10' : '#FFFFFF') : null;
-  const fieldMutedTry = field ? mix(fieldText, field, 0.3) : null;
-  const fieldMuted = field ? (contrast(fieldMutedTry, field) >= 4.5 ? fieldMutedTry : fieldText) : null;
+  // Texto suave del bloque: el más suave que aún se lee (≥ 4,5:1) sobre todos sus tonos.
+  const fieldRefs = stops || (field ? [field] : []);
+  const fieldMuted = field
+    ? [0.3, 0.22, 0.15].map((k) => mix(fieldText, field, k)).find((c) => fieldRefs.every((r) => contrast(c, r) >= 4.5)) || fieldText
+    : null;
   const statusBar = mode === 'light' ? (style === 'A' ? '#1A1826' : n.text) : null;
   return {
     name: style,
@@ -161,8 +218,15 @@ export function makeTheme(settings, systemMode) {
     accentSoft: soft || accentInk,
     mark,
     field,
+    fieldBg: fieldBg || field,
     fieldText,
     fieldMuted,
+    heroShadow,
+    // Anillos de progreso (D) y su degradado; en claro el neón no llega a 3:1, va liso.
+    rings: style === 'D',
+    ringStops: style === 'D' && mode === 'dark' ? stops : null,
+    cardBg: n.cardBg || n.surface,
+    cardShadow: n.cardShadow || 'none',
     // En iOS la barra de estado de la app instalada siempre pinta la hora en blanco:
     // en modo claro se pone esta franja oscura detrás para que se lea.
     statusBar,
@@ -175,12 +239,14 @@ export function makeTheme(settings, systemMode) {
     borderWidth: shape.borderWidth,
     sections: shape.sections,
     segmented: shape.segmented,
-    // Barra de pestañas: C la lleva negra, como el póster.
+    // Barra de pestañas: C la lleva negra, como el póster; D, con una píldora de neón.
     navBg: style === 'C' && mode === 'light' ? '#111111' : n.bg,
     navInk: style === 'C' && mode === 'light' ? '#BDBDBD' : n.muted,
-    navActive: style === 'C' ? accent : style === 'B' ? n.text : accent,
-    navPill: style === 'B' ? field : null,
-    glow: style === 'A' && mode === 'dark' ? `0 0 2px ${accent}CC, 0 0 10px ${accent}99, 0 0 26px ${accent}70` : 'none',
+    navActive: style === 'D' ? (mode === 'dark' ? field : n.text) : style === 'B' ? n.text : accent,
+    navPill: style === 'B' ? field : style === 'D' ? (mode === 'dark' ? `${field}26` : field) : null,
+    navPillInk: style === 'D' && mode === 'dark' ? field : '#0B0B10',
+    glow: style === 'A' && mode === 'dark' ? `0 0 2px ${accent}CC, 0 0 10px ${accent}99, 0 0 26px ${accent}70`
+      : style === 'D' && mode === 'dark' ? `0 0 22px ${field}55` : 'none',
   };
 }
 
@@ -203,6 +269,9 @@ export function fieldTheme(t) {
     danger: t.fieldText,
     glow: 'none',
     field: null,
+    fieldBg: null,
+    heroShadow: 'none',
+    ringStops: null,
   };
 }
 

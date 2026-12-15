@@ -224,7 +224,7 @@ export function App() {
                       style={{ border: 'none', background: 'transparent', color: on ? t.navActive : t.navInk, fontSize: 12, fontWeight: on ? 700 : 500,
                         display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 3 }}>
                       <span style={{ width: 52, height: 28, borderRadius: 14, display: 'flex', alignItems: 'center', justifyContent: 'center',
-                        background: on && t.navPill ? t.navPill : 'transparent', color: on && t.navPill ? '#0B0B10' : 'inherit' }}>
+                        background: on && t.navPill ? t.navPill : 'transparent', color: on && t.navPill ? t.navPillInk : 'inherit' }}>
                         <Icon size={22} aria-hidden="true" />
                       </span>{label}
                     </button>

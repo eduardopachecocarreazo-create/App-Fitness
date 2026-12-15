@@ -4,7 +4,7 @@
 import React, { useState } from 'react';
 import { ChevronLeft, ChevronRight, Plus, Copy, CalendarDays, Bookmark, Target, UserRound } from 'lucide-react';
 import { useTheme, fieldTheme } from '../ui/theme';
-import { useApp, H1, H2, Btn, Card, Row, Muted, Sheet, Label, NumInput, IconBtn } from '../ui/kit';
+import { useApp, H1, H2, Btn, Card, Row, Muted, Sheet, Label, NumInput, IconBtn, Ring } from '../ui/kit';
 import { AddFoodSheet, AmountSheet, NameSheet, ListRow, macroLine } from './food-sheets';
 import { ProfileSheet } from './perfil';
 import { fmtDateLong, fmtNum, todayISO, addDays, daysBetween } from '../lib/data';
@@ -91,7 +91,24 @@ export default function Comida({ date: dateProp, setDate }) {
       {date === today ? <TargetProposalCard /> : null}
 
       <Card hero style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-        {tg.kcal ? (
+        {tg.kcal && t.rings ? (
+          // D: anillo grande con lo que queda y los tres macros al lado.
+          <Row align="center" gap={16}>
+            <Ring value={totals.kcal} target={tg.kcal} size={128} stroke={12} warn>
+              <span style={{ fontSize: 12, color: h.muted }}>{left >= 0 ? 'Te quedan' : 'Te pasaste'}</span>
+              <span style={{ ...t.display, fontSize: 30, lineHeight: 1.05 }}>{fmtNum(Math.abs(left), 0)}</span>
+              <span style={{ fontSize: 12, color: h.muted }}>kcal</span>
+            </Ring>
+            <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <div style={{ fontSize: 13, color: h.muted, lineHeight: 1.4 }}>
+                Comido <b style={{ color: h.text }}>{fmtNum(totals.kcal, 0)}</b> · Objetivo <b style={{ color: h.text }}>{fmtNum(tg.kcal, 0)}</b>
+              </div>
+              <MacroRow label="Proteína" value={totals.protein} target={tg.protein} strong />
+              <MacroRow label="Carbos" value={totals.carbs} target={tg.carbs} />
+              <MacroRow label="Grasa" value={totals.fat} target={tg.fat} />
+            </div>
+          </Row>
+        ) : tg.kcal ? (
           <>
             <Row align="flex-end">
               <div>
@@ -120,9 +137,13 @@ export default function Comida({ date: dateProp, setDate }) {
             {profileMissing.length ? <Btn variant="outline" size="sm" icon={UserRound} onClick={() => setProfileOpen(true)}>Completar perfil</Btn> : null}
           </>
         )}
-        <MacroRow label="Proteína" value={totals.protein} target={tg.protein} strong />
-        <MacroRow label="Carbohidratos" value={totals.carbs} target={tg.carbs} />
-        <MacroRow label="Grasa" value={totals.fat} target={tg.fat} />
+        {tg.kcal && t.rings ? null : (
+          <>
+            <MacroRow label="Proteína" value={totals.protein} target={tg.protein} strong />
+            <MacroRow label="Carbohidratos" value={totals.carbs} target={tg.carbs} />
+            <MacroRow label="Grasa" value={totals.fat} target={tg.fat} />
+          </>
+        )}
         {tg.protein && totals.protein < tg.protein && entries.length ? (
           <Muted>Te faltan {fmtNum(tg.protein - totals.protein, 0)} g de proteína.</Muted>
         ) : null}

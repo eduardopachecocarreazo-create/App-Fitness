@@ -131,9 +131,16 @@ console.log('Estilos B y C');
   ok(cl.mark === '#FF4A1C' && cl.accentInk === cl.text, 'C claro: naranja en barras, tinta en textos (el naranja no llega a 4,5:1)');
   ok(makeTheme({ style: 'C', mode: 'light', accentC: 'yellow' }).mark === cl.text, 'C claro con amarillo: las barras pasan a tinta');
   ok(makeTheme({ style: 'Z' }).name === 'A', 'estilo desconocido → A');
+  const dd = makeTheme({ style: 'D', mode: 'dark' });
+  ok(dd.accent === '#C6FF3D' && dd.fieldBg.startsWith('linear-gradient') && dd.rings && dd.ringStops, 'D oscuro: lima, degradado y anillos');
+  const dl = makeTheme({ style: 'D', mode: 'light' });
+  ok(dl.accent === dl.text && dl.accentText === '#C6FF3D' && dl.accentInk === '#587F18' && !dl.ringStops, 'D claro: botones de tinta con neón y verde oscuro para textos');
+  ok(normalizeData({}).settings.style === 'D', 'D es el estilo por defecto');
+  ok(normalizeData({ settings: { style: 'A', mode: 'light' } }).settings.style === 'D', 'quien venía con A pasa a D una vez');
+  ok(normalizeData({ settings: { style: 'B', styleVersion: 2 } }).settings.style === 'B', 'después se respeta el estilo elegido');
   ok(fieldTheme(makeTheme({})).field == null && fieldTheme(bl).text === bl.fieldText, 'fieldTheme: tinta dentro del bloque');
   const bad = [];
-  ['A', 'B', 'C'].forEach((style) => ['dark', 'light'].forEach((mode) => accentOptions(style, mode).forEach((o) => {
+  ['A', 'B', 'C', 'D'].forEach((style) => ['dark', 'light'].forEach((mode) => accentOptions(style, mode).forEach((o) => {
     const th = makeTheme({ style, mode, [STYLES[style].accentKey]: o.key });
     const tag = `${style} ${mode} ${o.key}`;
     const need = (a, b, min, what) => { if (contrast(a, b) < min) bad.push(`${tag}: ${what} ${contrast(a, b).toFixed(2)}`); };
@@ -141,10 +148,14 @@ console.log('Estilos B y C');
     need(th.accentInk, th.surface, 4.5, 'acento como texto'); need(th.mark, th.surface, 3, 'barras');
     need(th.accentText, th.accent, 4.5, 'texto del botón');
     if (th.field) { need(th.fieldText, th.field, 4.5, 'texto del bloque'); need(th.fieldMuted, th.field, 4.5, 'texto suave del bloque'); }
+    // Los tres tonos del degradado de D también tienen que leerse con la tinta.
+    ((th.fieldBg || "").match(/#[0-9A-Fa-f]{6}/g) || []).forEach((g) => { need(th.fieldText, g, 4.5, `texto sobre ${g}`); need(th.fieldMuted, g, 4.5, `texto suave sobre ${g}`); });
+    if (th.ringStops) th.ringStops.forEach((g) => need(g, th.surface, 3, `anillo ${g}`));
+    if (th.navPill && th.navPill.length === 7) need(th.navPillInk, th.navPill, 4.5, 'icono en la píldora');
     if (th.navActive) need(th.navActive, th.navBg, 3, 'pestaña activa');
     need(th.navInk, th.navBg, 4.5, 'pestañas');
   })));
-  ok(!bad.length, `contrastes de los 3 estilos × 2 modos × 4 colores${bad.length ? ` → ${bad.join(' · ')}` : ''}`);
+  ok(!bad.length, `contrastes de los 4 estilos × 2 modos × 4 colores${bad.length ? ` → ${bad.join(' · ')}` : ''}`);
 }
 
 // Entreno terminado con fecha y hora fijas: [ejercicio, [[carga, reps], ...]]. La carga
@@ -523,8 +534,8 @@ ok(cProp.includes('Ajusta tus calorías'), 'Comida: propuesta del mantenimiento 
 const hoyP = renderWith(pgd, <Hoy openWorkout={noop} openFood={noop} onStartTest={noop} now={Date.now()} />, 'Hoy con pauta', pf);
 ok(hoyP.includes('Pauta de hoy'), 'Hoy: la pauta del día');
 
-console.log('Pantallas en los estilos B y C');
-['B', 'C'].forEach((style) => ['dark', 'light'].forEach((mode) => {
+console.log('Pantallas en los estilos B, C y D');
+['B', 'C', 'D'].forEach((style) => ['dark', 'light'].forEach((mode) => {
   const sd = { ...pgd, settings: { ...pgd.settings, style, mode, onboardingCompleted: true } };
   const tag = `${style} ${mode === 'dark' ? 'oscuro' : 'claro'}`;
   renderWith(sd, <Hoy openWorkout={noop} openFood={noop} onStartTest={noop} now={Date.now()} />, `Hoy · ${tag}`, pf);
@@ -537,6 +548,9 @@ console.log('Pantallas en los estilos B y C');
   const sd = { ...d, settings: { ...d.settings, style: 'C', mode: 'light', logMode: 'single' } };
   renderWith(sd, <Workout sessionId={s3} onClose={noop} onFinished={noop} />, 'Entreno · C claro (una serie cada vez)');
   renderWith({ ...d, settings: { ...d.settings, style: 'B', mode: 'dark' } }, <Workout sessionId={s3} onClose={noop} onFinished={noop} />, 'Entreno · B oscuro');
+  const dh = renderWith({ ...pgd, settings: { ...pgd.settings, style: 'D', onboardingCompleted: true } }, <Hoy openWorkout={noop} openFood={noop} onStartTest={noop} now={Date.now()} />, 'Hoy · D con anillos', pf);
+  ok(dh.includes('<circle') && dh.includes('linearGradient'), 'Hoy en D: anillos con degradado');
+  renderWith({ ...d, settings: { ...d.settings, style: 'D', mode: 'light' } }, <Workout sessionId={s3} onClose={noop} onFinished={noop} />, 'Entreno · D claro');
   const aj = renderWith({ ...pgd, settings: { ...pgd.settings, style: 'B' } }, <Ajustes />, 'Ajustes: selector de estilo', pf);
   ok(aj.includes('Blanco y menta') && aj.includes('Color del bloque'), 'Ajustes: selector de estilo y color del bloque en B');
 }

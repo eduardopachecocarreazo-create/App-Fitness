@@ -86,10 +86,12 @@ export const DEFAULT_PROFILE = {
 };
 
 export const DEFAULT_SETTINGS = {
-  style: 'A',               // 'A' Familia Mis Finanzas · 'B' Blanco y menta · 'C' Póster de gym
+  style: 'D',               // 'D' Deportivo · 'A' Familia Mis Finanzas · 'B' Blanco y menta · 'C' Póster de gym
+  styleVersion: 2,          // 2: ya se pasó al estilo D (una sola vez; luego se respeta lo que elijas)
   accent: 'gold',           // color de acento del estilo A
   accentB: 'mint',          // color del bloque del estilo B
   accentC: 'orange',        // color de acento del estilo C
+  accentD: 'lime',          // neón del estilo D
   mode: 'dark',             // 'dark' | 'light' | 'system' (sigue al iPhone)
   logMode: 'list',          // 'list' = lista de series · 'single' = una serie cada vez
   restSec: 90,              // descanso por defecto
@@ -160,6 +162,8 @@ export function normalizeData(parsed) {
     settings: {
       ...DEFAULT_SETTINGS,
       ...ps,
+      // Quien venía de antes del estilo D pasa a él una vez (lo pidió el usuario: A se veía plano).
+      ...(ps.styleVersion === 2 ? {} : { style: 'D', styleVersion: 2 }),
       stack: { ...DEFAULT_SETTINGS.stack, ...(obj(ps.stack) || {}) },
       cycle: arr(ps.cycle),
       extraRoutineId: ps.extraRoutineId ?? null,

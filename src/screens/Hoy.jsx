@@ -4,7 +4,7 @@
 import React, { useState } from 'react';
 import { Play, Repeat, AlertTriangle, ChevronRight, Plus, UserRound, Utensils } from 'lucide-react';
 import { useTheme } from '../ui/theme';
-import { useApp, H1, H2, Btn, Card, Row, Muted } from '../ui/kit';
+import { useApp, H1, H2, Btn, Card, Row, Muted, Ring } from '../ui/kit';
 import { BodyweightSheet, MeasurementsSheet, RoutineEditorSheet } from './sheets';
 import { ProfileSheet, PlanPreview, usePlanCreator } from './perfil';
 import { fmtDateLong, fmtDateRelative, fmtNum, fmtClock, todayISO, daysBetween, uid, plural } from '../lib/data';
@@ -215,7 +215,29 @@ function FoodToday({ food, data, today, onOpen }) {
         </Row>
         <ChevronRight size={18} color={t.muted} aria-hidden="true" />
       </Row>
-      {empty ? (
+      {t.rings && tg.kcal ? (
+        // D: dos anillos (calorías y proteína) y lo que falta.
+        <Row gap={14} justify="flex-start" align="center">
+          <Ring value={totals.kcal} target={tg.kcal} size={84} stroke={9} warn label="Calorías">
+            <span style={{ ...t.display, fontSize: 18 }}>{fmtNum(totals.kcal, 0)}</span>
+            <span style={{ fontSize: 11, color: t.muted }}>de {fmtNum(tg.kcal, 0)}</span>
+          </Ring>
+          <Ring value={totals.protein} target={tg.protein} size={84} stroke={9} label="Proteína">
+            <span style={{ ...t.display, fontSize: 18 }}>{fmtNum(totals.protein, 0)} g</span>
+            <span style={{ fontSize: 11, color: t.muted }}>de {fmtNum(tg.protein, 0)}</span>
+          </Ring>
+          <div style={{ flex: 1, minWidth: 0, fontSize: 13, lineHeight: 1.45, color: t.muted }}>
+            {empty ? 'Aún no has anotado nada hoy.' : (
+              <>
+                {tg.kcal - totals.kcal >= 0
+                  ? <>Te quedan <b style={{ color: t.text }}>{fmtNum(tg.kcal - totals.kcal, 0)} kcal</b></>
+                  : <>Te pasaste <b style={{ color: t.text }}>{fmtNum(totals.kcal - tg.kcal, 0)} kcal</b></>}
+                {tg.protein && totals.protein < tg.protein ? <><br />Faltan <b style={{ color: t.text }}>{fmtNum(tg.protein - totals.protein, 0)} g</b> de proteína</> : null}
+              </>
+            )}
+          </div>
+        </Row>
+      ) : empty ? (
         <Muted>{tg.kcal ? `Tu objetivo: ${fmtNum(tg.kcal, 0)} kcal y ${fmtNum(tg.protein, 0)} g de proteína. Aún no has anotado nada.` : 'Aún no has anotado nada hoy.'}</Muted>
       ) : (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 12 }}>

@@ -25,7 +25,7 @@
 - **Modo de registro:** los DOS desde la primera versión, elegibles en Ajustes:
   - "Lista de series": tabla con todas las series del ejercicio (maqueta A/B).
   - "Una serie cada vez": botones grandes de + y − y botón "Serie hecha" (maqueta C).
-- **Estilos:** tres (A, B y C), elegibles en Ajustes, cada uno en claro y oscuro. A por defecto.
+- **Estilos:** cuatro (D, A, B y C), elegibles en Ajustes, cada uno en claro y oscuro. D (deportivo, negro y neón) por defecto.
 - **Rutinas:** se puede entrenar con rutinas guardadas Y en modo libre, y guardar un entreno libre como rutina. Desde v1.1 hay un plan base: Torso A, Pierna A, Torso B, Pierna B y un 5.º día opcional (hombros, brazos y core). Se arman como rutinas en la fase 2 y la app sugiere la siguiente por turno.
 
 ---
@@ -502,7 +502,16 @@ Cada estilo es un objeto de "tokens", como el objeto `THEMES` de Mis Finanzas. T
 }
 ```
 
-**A · Familia Mis Finanzas** (por defecto, fase 1)
+**D · Deportivo** (por defecto desde el 15-12-2026; el usuario veía A "muy plano y no con colores de app de entrenamiento")
+- Oscuro: fondo #0A0A0B, tarjetas #151618 con un degradado muy suave, texto #F5F7F2, secundario #9A9EA6.
+- Claro: fondo #F1F2ED, tarjetas blancas con sombra suave, tinta #0A0A0B, secundario #5B5F66.
+- Neón a elegir: lima #C6FF3D (por defecto), cian, naranja o magenta. Cada uno con un degradado de tres tonos para el bloque de la cifra principal (lima → verde) y, para fondo claro, un tono oscuro del mismo color para textos y barras.
+- En oscuro los botones principales son de neón con tinta; en claro, de tinta con el neón encima.
+- Inter 800 con letras juntas para títulos y cifras. Esquinas de 22 px.
+- Anillos de progreso para calorías y proteína (Hoy) y para lo que queda del día (Comida), con degradado en oscuro.
+- La primera vez que abres la versión nueva, la app pasa a D; después respeta el estilo que elijas (`styleVersion: 2`).
+
+**A · Familia Mis Finanzas** (el original de la fase 1)
 - Fondo #0B0B14, superficie #14141F, superficie 2 #1B1B29, borde #2A2A3C.
 - Texto #F1EEE6, texto secundario #8C8AA0.
 - Acento #C9A44C, texto sobre acento #191408. Opciones de acento: #C9A44C, #6FA8D9, #5FB88A, #E08FA6.
@@ -531,7 +540,7 @@ Reglas para los tres:
   - `mark`: barras, gráficos y progreso. Pide 3:1; si no llega (amarillo sobre blanco), tinta.
   - `field` / `fieldText`: el bloque de color de la cifra principal (`<Card hero>`: peso de hoy, calorías que quedan y tu recomposición; también la cabecera del entreno y la barra de descanso).
   - `line`: separadores finos dentro de las tarjetas (en C, `border` es el borde negro de 2 px y no sirve para eso).
-- Las pruebas (`npm test`) comprueban los contrastes de los 3 estilos × 2 modos × 4 colores.
+- Las pruebas (`npm test`) comprueban los contrastes de los 4 estilos × 2 modos × 4 colores, incluidos los tres tonos de cada degradado de D.
 
 ---
 
