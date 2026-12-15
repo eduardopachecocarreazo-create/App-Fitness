@@ -5,7 +5,7 @@ import React from 'react';
 import { renderToString } from 'react-dom/server';
 import { normalizeData, parseNum, fmtSec, fmtClock, todayISO } from '../src/lib/data';
 import * as W from '../src/lib/workout';
-import { ThemeContext, makeTheme } from '../src/ui/theme';
+import { ThemeContext, makeTheme, resolveMode } from '../src/ui/theme';
 import { AppContext } from '../src/ui/kit';
 import Hoy from '../src/screens/Hoy';
 import Historial from '../src/screens/Historial';
@@ -83,6 +83,12 @@ console.log('Copia de seguridad');
 const round = normalizeData(JSON.parse(JSON.stringify(d)));
 ok(round.sessions.length === d.sessions.length && round.sets.length === d.sets.length, 'ida y vuelta por JSON sin pérdidas');
 
+console.log('Modo claro y oscuro');
+ok(makeTheme(normalizeData({}).settings).mode === 'dark', 'por defecto, oscuro (como hasta ahora)');
+ok(makeTheme({ mode: 'light' }).bg === '#F7F5EF' && makeTheme({ mode: 'light' }).statusBar, 'claro: fondo claro y franja tras la barra de estado');
+ok(resolveMode('system', 'light') === 'light' && resolveMode('system', 'dark') === 'dark', '"Sistema" sigue al iPhone');
+ok(makeTheme({ mode: 'light', accent: 'rose' }).accent === '#A84466', 'acento en su tono para fondo claro');
+
 console.log('Pantallas');
 const renderWith = (data, el, label) => {
   try {
@@ -118,6 +124,10 @@ renderWith(d, <ExercisesSheet open onClose={noop} />, 'Lista de ejercicios');
 renderWith(d, <RoutineEditorSheet open routine={d.routines[0]} onClose={noop} />, 'Editar rutina');
 renderWith(d, <BodyweightSheet open onClose={noop} />, 'Peso corporal');
 renderWith(d, <MeasurementsSheet open onClose={noop} />, 'Medidas');
+const light = { ...d, settings: { ...d.settings, mode: 'light' } };
+renderWith(light, <Hoy openWorkout={noop} now={Date.now()} />, 'Hoy en modo claro');
+renderWith(light, <Ajustes />, 'Ajustes en modo claro');
+renderWith({ ...light, settings: { ...light.settings, logMode: 'single' } }, <Workout sessionId={s3} onClose={noop} onFinished={noop} />, 'Entreno en modo claro');
 
 console.log(failures ? `\n${failures} FALLO(S)` : '\nTodo correcto');
 if (failures) process.exitCode = 1;

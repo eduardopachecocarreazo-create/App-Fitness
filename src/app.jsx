@@ -32,6 +32,39 @@ function useTicker(active, ms = 1000) {
   return now;
 }
 
+// Modo claro u oscuro del iPhone, para el ajuste "Sistema". Se actualiza en vivo.
+function useSystemMode() {
+  const query = '(prefers-color-scheme: dark)';
+  const read = () => (typeof window !== 'undefined' && window.matchMedia && !window.matchMedia(query).matches ? 'light' : 'dark');
+  const [mode, setMode] = useState(read);
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return undefined;
+    const mq = window.matchMedia(query);
+    const update = () => setMode(mq.matches ? 'dark' : 'light');
+    if (mq.addEventListener) mq.addEventListener('change', update); else mq.addListener(update);
+    return () => { if (mq.removeEventListener) mq.removeEventListener('change', update); else mq.removeListener(update); };
+  }, []);
+  return mode;
+}
+
+// Lleva el modo a lo que está fuera de React: fondo de la página (se ve al estirar),
+// controles nativos, color de la barra de Safari y el borde de foco. El ajuste se copia
+// en 'fit_ui_mode' para que index.html pinte la pantalla de carga del color correcto.
+function useDocumentTheme(t, setting, enabled) {
+  useEffect(() => {
+    if (!enabled || typeof document === 'undefined') return;
+    const root = document.documentElement;
+    root.dataset.mode = t.mode;
+    root.style.colorScheme = t.mode;
+    root.style.background = t.bg;
+    document.body.style.background = t.bg;
+    root.style.setProperty('--focus', t.mode === 'dark' ? t.accentSoft : t.accent);
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', t.bg);
+    try { localStorage.setItem('fit_ui_mode', setting || 'dark'); } catch (e) { /* sin almacenamiento */ }
+  }, [t, setting, enabled]);
+}
+
 export function App() {
   const [data, setData] = useState(DEFAULT_DATA);
   const [loaded, setLoaded] = useState(false);
@@ -88,7 +121,9 @@ export function App() {
     };
   }, [loaded]);
 
-  const theme = useMemo(() => makeTheme(data.settings), [data.settings.accent]);
+  const systemMode = useSystemMode();
+  const theme = useMemo(() => makeTheme(data.settings, systemMode), [data.settings.accent, data.settings.mode, systemMode]);
+  useDocumentTheme(theme, data.settings.mode, loaded);
   const active = activeSession(data);
   const now = useTicker(!!active, 1000);
   const ctx = useMemo(() => ({ data, setData, toast }), [data, toast]);
@@ -96,7 +131,8 @@ export function App() {
 
   useEffect(() => { window.scrollTo(0, 0); }, [tab, inWorkout]);
 
-  if (!loaded) return <div style={{ minHeight: '100vh', background: theme.bg }} />;
+  // Mientras carga se deja ver el fondo que ya puso index.html (oscuro o claro).
+  if (!loaded) return <div style={{ minHeight: '100vh' }} />;
 
   const openWorkout = (id) => setWorkoutId(id);
   const t = theme;
@@ -124,7 +160,7 @@ export function App() {
               style={{ position: 'fixed', left: 12, right: 12, bottom: 'calc(72px + env(safe-area-inset-bottom))', zIndex: 30,
                 maxWidth: 616, margin: '0 auto', minHeight: 52, padding: '8px 14px', borderRadius: 14, border: `1px solid ${t.accent}`,
                 background: t.surface, color: t.text, display: 'flex', alignItems: 'center', gap: 12, textAlign: 'left',
-                boxShadow: '0 8px 24px rgba(0,0,0,0.45)' }}>
+                boxShadow: t.shadow }}>
               <span style={{ flex: 1, minWidth: 0 }}>
                 <span style={{ display: 'block', fontSize: 12, color: t.muted }}>Entreno en curso · {fmtClock(now - active.startedAt)}</span>
                 <span style={{ display: 'block', fontSize: 15, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{sessionTitle(data, active)}</span>
@@ -156,6 +192,11 @@ export function App() {
 
           <SummarySheet sessionId={summaryId} onClose={() => setSummaryId(null)} />
           <Toast message={toastMsg} />
+
+          {t.statusBar ? (
+            <div aria-hidden="true" style={{ position: 'fixed', top: 0, left: 0, right: 0, height: 'env(safe-area-inset-top)',
+              background: t.statusBar, zIndex: 1000, pointerEvents: 'none' }} />
+          ) : null}
         </div>
       </AppContext.Provider>
     </ThemeContext.Provider>

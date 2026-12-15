@@ -1,4 +1,4 @@
-const CACHE_NAME = 'app-fitness-2026-12-15-b29890c4';
+const CACHE_NAME = 'app-fitness-2026-12-15-fcd47795';
 
 // Solo se borran las cachés viejas de ESTA app (prefijo 'app-fitness-'). Mis Finanzas
 // vive en el mismo dominio de GitHub Pages con sus propias cachés: no hay que tocarlas.
@@ -47,6 +47,10 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(req.url);
   const sameOrigin = url.origin === self.location.origin;
+
+  // sw.js siempre de la red: el botón "Buscar actualización" lo lee para saber
+  // qué versión está publicada.
+  if (sameOrigin && url.pathname.endsWith('/sw.js')) return;
 
   if (sameOrigin) {
     event.respondWith(

@@ -16,22 +16,41 @@
 <meta name="apple-mobile-web-app-title" content="Fitness" />
 <meta name="mobile-web-app-capable" content="yes" />
 
+<script>
+  // Modo claro/oscuro antes de pintar nada, para que la pantalla de carga no destelle
+  // en oscuro si elegiste "Claro". La app guarda el ajuste en 'fit_ui_mode'.
+  (function () {
+    try {
+      var m = localStorage.getItem('fit_ui_mode');
+      if (m === 'system') m = window.matchMedia && !window.matchMedia('(prefers-color-scheme: dark)').matches ? 'light' : 'dark';
+      if (m === 'light') {
+        document.documentElement.setAttribute('data-mode', 'light');
+        document.querySelector('meta[name="theme-color"]').setAttribute('content', '#F7F5EF');
+      }
+    } catch (e) { /* sin almacenamiento: se queda en oscuro */ }
+  })();
+</script>
+
 <!-- Fuentes: el service worker las guarda la primera vez para que funcionen sin internet -->
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Inter:wght@400;500;600;700&display=swap" />
 
 <style>
+  :root { --focus: #E6C878; color-scheme: dark; }
+  html[data-mode="light"] { --focus: #87661F; color-scheme: light; }
   *, *::before, *::after { box-sizing: border-box; }
   html, body { margin:0; padding:0; background:#0B0B14; height:100%; overscroll-behavior-y:none; }
+  html[data-mode="light"], html[data-mode="light"] body { background:#F7F5EF; }
   body { font-family: Inter, -apple-system, system-ui, sans-serif; -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; }
   #root { min-height:100vh; }
   button { font-family: inherit; cursor: pointer; -webkit-user-select: none; user-select: none; touch-action: manipulation; }
   input, textarea, select { font-family: inherit; font-size: 16px; }
   input::-webkit-outer-spin-button, input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
-  button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible, a:focus-visible { outline: 2px solid #E6C878; outline-offset: 2px; }
+  button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible, a:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
   @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
   #fz-boot { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; color:#8C8AA0; font-family:-apple-system,sans-serif; font-size:13px; background:#0B0B14; }
+  html[data-mode="light"] #fz-boot { background:#F7F5EF; color:#67657A; }
 </style>
 </head>
 <body>

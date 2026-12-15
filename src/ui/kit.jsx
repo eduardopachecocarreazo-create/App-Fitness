@@ -248,7 +248,7 @@ export function Sheet({ open, onClose, title, children, footer, z = 50 }) {
   return (
     <div role="dialog" aria-modal="true" aria-label={title}
       style={{ position: 'fixed', inset: 0, zIndex: z, display: 'flex', flexDirection: 'column', justifyContent: 'flex-end' }}>
-      <div onClick={onClose} style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,0.6)' }} />
+      <div onClick={onClose} style={{ position: 'absolute', inset: 0, background: t.scrim }} />
       <div style={{ position: 'relative', background: t.surface, color: t.text, borderTop: `1px solid ${t.border}`,
         borderRadius: '22px 22px 0 0', maxHeight: '90vh', display: 'flex', flexDirection: 'column',
         paddingBottom: 'env(safe-area-inset-bottom)', width: '100%', maxWidth: 640, margin: '0 auto' }}>
@@ -286,7 +286,7 @@ export function Toast({ message }) {
       style={{ position: 'fixed', left: 16, right: 16, bottom: 'calc(96px + env(safe-area-inset-bottom))', zIndex: 100,
         display: 'flex', justifyContent: 'center', pointerEvents: 'none' }}>
       <div style={{ background: t.surfaceAlt, color: t.text, border: `1px solid ${t.border}`, borderRadius: 12,
-        padding: '10px 14px', fontSize: 14, boxShadow: '0 8px 24px rgba(0,0,0,0.45)', maxWidth: 420 }}>{message}</div>
+        padding: '10px 14px', fontSize: 14, boxShadow: t.shadow, maxWidth: 420 }}>{message}</div>
     </div>
   );
 }

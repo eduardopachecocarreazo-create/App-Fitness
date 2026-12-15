@@ -43,6 +43,7 @@ export const SEED_EXERCISES = [
 export const DEFAULT_SETTINGS = {
   style: 'A',               // 'A' | 'B' | 'C' (B y C llegan en la fase 3)
   accent: 'gold',           // color de acento del estilo A
+  mode: 'dark',             // 'dark' | 'light' | 'system' (sigue al iPhone)
   logMode: 'list',          // 'list' = lista de series · 'single' = una serie cada vez
   restSec: 90,              // descanso por defecto
   weightStepKg: 2,          // cuánto suben/bajan los botones de kg

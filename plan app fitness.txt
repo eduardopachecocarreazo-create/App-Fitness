@@ -151,6 +151,7 @@ Un único objeto `data`, guardado entero bajo `fitness_data_v1`, igual que en Mi
   settings: {
     style: 'A' | 'B' | 'C',         // empieza en 'A'
     accent: 'gold' | 'steel' | 'emerald' | 'rose',  // color de acento del estilo A
+    mode: 'dark' | 'light' | 'system',  // modo oscuro/claro; 'system' sigue al iPhone (copia en localStorage 'fit_ui_mode' para la pantalla de carga)
     logMode: 'list' | 'single',     // lista de series o una serie cada vez
     restSec: 90,                    // descanso por defecto
     weightStepKg: 2,                // cuánto sugerir subir con mancuernas

@@ -19,7 +19,9 @@ export default function Ajustes() {
   const [exOpen, setExOpen] = useState(false);
   const [routine, setRoutine] = useState(undefined); // undefined = cerrado, null = nueva
   const [imported, setImported] = useState(null);
-  const [updating, setUpdating] = useState('');
+  // Estado del botón de actualizar: busy = trabajando; msg = qué decirle al usuario;
+  // latest = ya tiene la última (se ofrece reinstalar igualmente).
+  const [upd, setUpd] = useState({ busy: false, msg: '', latest: false });
   const fileRef = useRef(null);
 
   const doBackup = () => {
@@ -42,9 +44,10 @@ export default function Ajustes() {
     toast(n ? `${what}: ${n} filas exportadas` : `${what}: no hay datos todavía`);
   };
 
-  // Igual que en Mis Finanzas, pero tocando SOLO las cachés y el service worker de esta app.
-  const forceUpdate = async () => {
-    setUpdating('Buscando…');
+  // Reinstala la versión publicada: igual que en Mis Finanzas, pero tocando SOLO las
+  // cachés y el service worker de esta app. Los datos no se tocan.
+  const forceUpdate = async (label = 'Actualizando…') => {
+    setUpd({ busy: true, msg: label, latest: false });
     try {
       if ('caches' in window) {
         const keys = await caches.keys();
@@ -58,8 +61,26 @@ export default function Ajustes() {
       await Promise.all(['./', './index.html', './bundle.js', './sw.js', './manifest.json']
         .map((u) => fetch(u, { cache: 'reload' }).catch(() => {})));
     } catch (e) { /* sin conexión: se recarga igual */ }
-    setUpdating('Actualizando…');
     setTimeout(() => window.location.reload(), 400);
+  };
+
+  // Mira qué versión está publicada (la línea CACHE_NAME de sw.js) y solo actualiza
+  // si es distinta de la que estás usando.
+  const checkUpdate = async () => {
+    setUpd({ busy: true, msg: 'Buscando versión nueva…', latest: false });
+    let remote = null;
+    try {
+      const res = await fetch(`./sw.js?comprobar=${Date.now()}`, { cache: 'no-store' });
+      const m = res.ok ? (await res.text()).match(/CACHE_NAME = 'app-fitness-([^']+)'/) : null;
+      remote = m ? m[1] : null;
+    } catch (e) { /* sin conexión */ }
+    if (!remote) {
+      setUpd({ busy: false, msg: 'No se pudo comprobar. Revisa que tengas internet.', latest: false });
+    } else if (remote === APP_VERSION) {
+      setUpd({ busy: false, msg: 'Ya tienes la última versión.', latest: true });
+    } else {
+      forceUpdate(`Instalando la versión ${remote}…`);
+    }
   };
 
   return (
@@ -90,9 +111,20 @@ export default function Ajustes() {
         </div>
       </Card>
 
-      <Card style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <H2>Estilo</H2>
-        <div style={{ fontSize: 15 }}>A · Familia Mis Finanzas</div>
+      <Card style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+        <H2>Apariencia</H2>
+        <div>
+          <Label>Modo</Label>
+          <Segmented label="Modo" value={s.mode || 'dark'} onChange={(v) => setSetting({ mode: v })}
+            options={[{ value: 'dark', label: 'Oscuro' }, { value: 'light', label: 'Claro' }, { value: 'system', label: 'Sistema' }]} />
+          {s.mode === 'system' ? (
+            <Muted style={{ marginTop: 8, lineHeight: 1.45 }}>Sigue al iPhone: claro de día y oscuro de noche si lo tienes en automático.</Muted>
+          ) : null}
+        </div>
+        <div>
+          <Label>Estilo</Label>
+          <div style={{ fontSize: 15 }}>A · Familia Mis Finanzas</div>
+        </div>
         <div>
           <Label>Color de acento</Label>
           <div role="radiogroup" aria-label="Color de acento" style={{ display: 'flex', gap: 10 }}>
@@ -101,7 +133,7 @@ export default function Ajustes() {
               return (
                 <button key={key} type="button" role="radio" aria-checked={active} aria-label={a.label} onClick={() => setSetting({ accent: key })}
                   style={{ width: 44, height: 44, borderRadius: 22, border: active ? `2px solid ${t.text}` : `2px solid ${t.surface}`,
-                    background: a.accent, boxShadow: `0 0 0 1px ${t.border}`, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', color: t.accentText }}>
+                    background: a[t.mode].accent, boxShadow: `0 0 0 1px ${t.border}`, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', color: t.accentText }}>
                   {active ? <Check size={18} aria-hidden="true" /> : null}
                 </button>
               );
@@ -146,10 +178,18 @@ export default function Ajustes() {
         </div>
       </Card>
 
-      <Row style={{ padding: '0 4px 8px' }}>
-        <Muted>Versión {APP_VERSION}</Muted>
-        <Btn variant="ghost" size="sm" icon={RefreshCw} onClick={forceUpdate} disabled={!!updating}>{updating || 'Buscar actualización'}</Btn>
-      </Row>
+      <Card style={{ display: 'flex', flexDirection: 'column', gap: 12, marginBottom: 8 }}>
+        <H2>App</H2>
+        <Muted style={{ lineHeight: 1.45 }}>
+          Versión {APP_VERSION}. La app se actualiza sola al abrirla con internet; si no ves un cambio, búscalo aquí.
+          Tus datos no se tocan.
+        </Muted>
+        <Btn variant="outline" full icon={RefreshCw} onClick={checkUpdate} disabled={upd.busy}>Buscar actualización</Btn>
+        {upd.msg ? <div role="status" aria-live="polite" style={{ fontSize: 14, textAlign: 'center' }}>{upd.msg}</div> : null}
+        {upd.latest ? (
+          <Btn variant="ghost" size="sm" onClick={() => forceUpdate('Reinstalando…')} style={{ alignSelf: 'center' }}>Reinstalar igualmente</Btn>
+        ) : null}
+      </Card>
 
       <ExercisesSheet open={exOpen} onClose={() => setExOpen(false)} />
       <RoutineEditorSheet open={routine !== undefined} routine={routine || null} onClose={() => setRoutine(undefined)} />
