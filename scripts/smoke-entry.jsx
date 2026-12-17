@@ -286,7 +286,7 @@ ok(B.bodyStats(normalizeData({})).missing.length === 4, 'sin perfil: dice qué f
 
 console.log('Comida: alimentos precargados');
 let fd = F.normalizeFood({});
-ok(fd.foods.length >= 100 && fd.recipes.length === 18, `${fd.foods.length} alimentos y ${fd.recipes.length} recetas precargados`);
+ok(fd.foods.length >= 100 && fd.recipes.length === 48, `${fd.foods.length} alimentos y ${fd.recipes.length} recetas precargados`);
 ok(new Set(fd.foods.map((x) => x.id)).size === fd.foods.length && new Set(fd.recipes.map((x) => x.id)).size === fd.recipes.length, 'ids sin repetir');
 const badMacros = fd.foods.filter((x) => {
   const est = x.protein * 4 + x.carbs * 4 + x.fat * 9;
@@ -311,6 +311,28 @@ console.log('Comida: sopas');
   // El sancocho es el almuerzo completo (presa, papa, yuca, plátano y mazorca): hasta ~800.
   ok(kc.every(([, k]) => k >= 100 && k <= 800), 'cada plato de sopa entre 100 y 800 kcal');
   ok(F.matchesSearch({ name: 'Fríjol cargamanto' }, 'frijol') && !F.matchesSearch({ name: 'Arroz' }, 'sopa'), 'buscar sin tildes y sin falsos positivos');
+}
+
+console.log('Comida: ensaladas y bebidas');
+{
+  const ens = fd.recipes.filter((r) => F.matchesSearch(r, 'ensalada'));
+  const ek = ens.map((r) => [r.name, F.recipeValues(fd, r, 1).kcal]);
+  console.log('       ' + ek.map(([n, k]) => `${n} ${k}`).join(' · '));
+  ok(ens.length === 9 && ek.every(([, k]) => k >= 20 && k <= 500), `"ensalada" encuentra ${ens.length} ensaladas, cada una entre 20 y 500 kcal`);
+  const beb = [...fd.recipes, ...fd.foods].filter((x) => F.matchesSearch(x, 'bebida'));
+  const bn = beb.map((x) => x.name);
+  ok(['Guarapo (jugo de caña)', 'Jugo de mora en agua', 'Jugo de guanábana en leche', 'Limonada natural', 'Avena colombiana (bebida en leche)', 'Aguapanela', 'Gaseosa (cola)', 'Chocolate en leche'].every((n) => bn.includes(n)),
+    `"bebida" encuentra ${beb.length}: guarapo, jugos, limonada, avena, aguapanela, gaseosa…`);
+  const bk = fd.recipes.filter((r) => F.matchesSearch(r, 'bebida')).map((r) => [r.name, F.recipeValues(fd, r, 1).kcal]);
+  console.log('       ' + bk.map(([n, k]) => `${n} ${k}`).join(' · '));
+  ok(bk.every(([, k]) => k >= 80 && k <= 400), 'cada vaso entre 80 y 400 kcal');
+  const jugos = fd.recipes.filter((r) => F.matchesSearch(r, 'jugo'));
+  ok(jugos.length === 13 && F.matchesSearch(F.foodById(fd, 'fd_guarapo'), 'jugo'), `"jugo" encuentra los ${jugos.length} jugos y el guarapo`);
+  const gu = F.foodById(fd, 'fd_guarapo');
+  ok(gu.unit === 'ml' && F.foodValues(gu, 250).kcal === 180, 'guarapo: 1 vaso (250 ml) ≈ 180 kcal');
+  // Quien ya tenía la gaseosa sin editar recibe la etiqueta nueva al abrir la app.
+  const old = { ...fd, foods: fd.foods.map((x) => (x.id === 'fd_gaseosa' ? { ...x, tags: undefined } : x)) };
+  ok(F.matchesSearch(F.foodById(F.normalizeFood(old), 'fd_gaseosa'), 'bebida'), 'la etiqueta llega a los alimentos que ya tenías');
 }
 
 console.log('Comida: porciones por unidad');

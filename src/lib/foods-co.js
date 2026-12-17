@@ -1,9 +1,11 @@
 // Alimentos precargados (plan 7.2): comunes en Medellín, de tienda, supermercado y
 // carnicería. Valores por 100 g (o 100 ml) aproximados de tablas de composición de
 // alimentos; cada uno dice si es crudo o cocido. Se pueden corregir en la app.
-// [id, nombre, kcal, proteína, carbohidratos, grasa, porciones [[etiqueta, g]], unidad]
+// [id, nombre, kcal, proteína, carbohidratos, grasa, porciones [[etiqueta, g]], unidad, etiquetas]
+// Las etiquetas también cuentan al buscar: "bebida" encuentra el guarapo o la gaseosa.
 
 const LB = ['1 libra', 500];
+const BEBIDA = 'bebida';
 
 const RAW = [
   // Carnes, pollo y pescado
@@ -32,18 +34,20 @@ const RAW = [
   // Huevos y lácteos
   ['huevo', 'Huevo entero', 143, 12.6, 0.7, 9.5, [['1 huevo', 50]]],
   ['clara', 'Clara de huevo', 52, 10.9, 0.7, 0.2, [['1 clara', 33]]],
-  ['leche_entera', 'Leche entera', 61, 3.2, 4.8, 3.3, [['1 vaso', 250], ['1 taza', 240]], 'ml'],
-  ['leche_deslactosada', 'Leche deslactosada semidescremada', 46, 3.2, 4.8, 1.5, [['1 vaso', 250], ['1 taza', 240]], 'ml'],
-  ['leche_descremada', 'Leche descremada', 35, 3.4, 5, 0.1, [['1 vaso', 250], ['1 taza', 240]], 'ml'],
+  ['leche_entera', 'Leche entera', 61, 3.2, 4.8, 3.3, [['1 vaso', 250], ['1 taza', 240]], 'ml', BEBIDA],
+  ['leche_deslactosada', 'Leche deslactosada semidescremada', 46, 3.2, 4.8, 1.5, [['1 vaso', 250], ['1 taza', 240]], 'ml', BEBIDA],
+  ['leche_descremada', 'Leche descremada', 35, 3.4, 5, 0.1, [['1 vaso', 250], ['1 taza', 240]], 'ml', BEBIDA],
   ['queso_campesino', 'Queso campesino', 260, 18, 3, 20, [['1 tajada', 30]]],
   ['quesito', 'Quesito antioqueño', 200, 15, 3, 14, [['1 porción', 50]]],
   ['cuajada', 'Cuajada', 160, 13, 3, 11, [['1 porción', 60]]],
   ['mozzarella', 'Queso mozzarella', 300, 22, 2.2, 22, [['1 tajada', 20]]],
-  ['kumis', 'Kumis', 80, 3, 11, 2.5, [['1 vaso', 200]]],
+  ['kumis', 'Kumis', 80, 3, 11, 2.5, [['1 vaso', 200]], 'g', BEBIDA],
   ['yogur_griego', 'Yogur griego natural', 97, 9, 4, 5, [['1 vaso', 150]]],
   ['yogur_dulce', 'Yogur con dulce', 85, 3, 13, 2.5, [['1 vaso', 200]]],
   ['crema_leche', 'Crema de leche', 340, 2.8, 2.7, 36, [['1 cucharada', 15]]],
   ['mantequilla', 'Mantequilla', 717, 0.9, 0.1, 81, [['1 cucharadita', 5], ['1 cucharada', 14]]],
+  ['leche_condensada', 'Leche condensada', 321, 7.9, 54.4, 8.7, [['1 cucharada', 20]]],
+  ['helado', 'Helado de crema', 207, 3.5, 23.6, 11, [['1 bola', 60]]],
   // Granos, harinas y panes
   ['arroz_cocido', 'Arroz blanco, cocido', 130, 2.7, 28, 0.3, [['1 porción', 150], ['1 taza', 160], ['1 cucharada', 15]]],
   ['arroz_crudo', 'Arroz blanco, crudo', 360, 6.6, 79, 0.6, [['1 taza', 185]]],
@@ -95,7 +99,9 @@ const RAW = [
   ['fresas', 'Fresas', 32, 0.7, 7.7, 0.3, [['1 fresa', 12], ['1 taza', 150]]],
   ['sandia', 'Sandía', 30, 0.6, 7.6, 0.2, [['1 tajada', 200]]],
   ['uvas', 'Uvas', 69, 0.7, 18, 0.2, [['1 uva', 5], ['1 taza', 150]]],
-  ['jugo_naranja', 'Jugo de naranja natural', 45, 0.7, 10.4, 0.2, [['1 vaso', 250]], 'ml'],
+  ['guanabana', 'Guanábana (pulpa)', 66, 1, 16.8, 0.3, [['1 taza', 225]]],
+  ['limon', 'Limón (jugo)', 25, 0.4, 8.4, 0.1, [['1 limón', 30], ['1 cucharada', 15]], 'ml'],
+  ['jugo_naranja', 'Jugo de naranja natural', 45, 0.7, 10.4, 0.2, [['1 vaso', 250]], 'ml', BEBIDA],
   // Verduras
   ['tomate', 'Tomate', 18, 0.9, 3.9, 0.2, [['1 tomate', 120]]],
   ['cebolla', 'Cebolla cabezona', 40, 1.1, 9.3, 0.1, [['½ cebolla', 60], ['1 cebolla', 120]]],
@@ -107,40 +113,51 @@ const RAW = [
   ['pepino', 'Pepino cohombro', 15, 0.7, 3.6, 0.1, [['1 pepino', 200]]],
   ['espinaca', 'Espinaca', 23, 2.9, 3.6, 0.4, [['1 taza', 30]]],
   ['champinones', 'Champiñones', 22, 3.1, 3.3, 0.3, [['1 champiñón', 18], ['1 taza', 70]]],
+  ['remolacha', 'Remolacha, cocida', 44, 1.7, 10, 0.2, [['1 remolacha', 100], ['1 taza', 170]]],
   ['ensalada', 'Ensalada verde, sin aderezo', 20, 1.2, 3.5, 0.2, [['1 plato', 100]]],
-  // Despensa y bebidas
+  // Despensa
   ['aceite', 'Aceite vegetal', 884, 0, 0, 100, [['1 cucharada', 14], ['1 cucharadita', 5]]],
+  ['aceite_oliva', 'Aceite de oliva', 884, 0, 0, 100, [['1 cucharada', 14], ['1 cucharadita', 5]]],
+  ['leche_coco', 'Leche de coco (de lata)', 197, 2, 2.8, 21, [['1 cucharada', 15], ['1 taza', 240]], 'ml'],
   ['panela', 'Panela', 375, 0.4, 94, 0.1, [['1 trozo', 25]]],
-  ['aguapanela', 'Aguapanela', 60, 0, 15, 0, [['1 vaso', 250]], 'ml'],
   ['azucar', 'Azúcar', 387, 0, 100, 0, [['1 cucharadita', 5], ['1 cucharada', 12]]],
   ['chocolate_mesa', 'Chocolate de mesa (pastilla)', 450, 5, 62, 22, [['1 pastilla', 25]]],
-  ['cafe', 'Café negro (tinto)', 2, 0.1, 0, 0, [['1 tinto', 100]], 'ml'],
   ['mani_mantequilla', 'Mantequilla de maní', 588, 25, 20, 50, [['1 cucharada', 16]]],
   ['mani', 'Maní tostado', 585, 24, 21, 50, [['1 puñado', 30]]],
   ['miel', 'Miel', 304, 0.3, 82, 0, [['1 cucharada', 21], ['1 cucharadita', 7]]],
   ['whey', 'Proteína en polvo (whey)', 380, 78, 8, 5, [['1 scoop', 30]]],
   ['mayonesa', 'Mayonesa', 680, 1, 0.6, 75, [['1 cucharada', 15]]],
   ['salsa_tomate', 'Salsa de tomate', 101, 1, 27, 0.1, [['1 cucharada', 17]]],
-  ['gaseosa', 'Gaseosa (cola)', 42, 0, 10.6, 0, [['1 botella', 400], ['1 vaso', 250]], 'ml'],
-  ['cerveza', 'Cerveza', 43, 0.5, 3.6, 0, [['1 lata', 330]], 'ml'],
+  // Bebidas (los jugos, la limonada y la avena están en las recetas, más abajo)
+  ['guarapo', 'Guarapo (jugo de caña)', 72, 0.2, 18, 0, [['1 vaso', 250], ['1 vaso grande', 400]], 'ml', BEBIDA],
+  ['aguapanela', 'Aguapanela', 60, 0, 15, 0, [['1 vaso', 250]], 'ml', BEBIDA],
+  ['cafe', 'Café negro (tinto)', 2, 0.1, 0, 0, [['1 tinto', 100]], 'ml', BEBIDA],
+  ['aromatica', 'Aromática, sin azúcar', 1, 0, 0.2, 0, [['1 pocillo', 200]], 'ml', BEBIDA],
+  ['hidratante', 'Bebida hidratante deportiva', 24, 0, 6, 0, [['1 botella', 500]], 'ml', BEBIDA],
+  ['malta', 'Malta', 55, 0.3, 13.5, 0, [['1 botella', 330], ['1 botella pequeña', 200]], 'ml', BEBIDA],
+  ['gaseosa', 'Gaseosa (cola)', 42, 0, 10.6, 0, [['1 botella', 400], ['1 vaso', 250]], 'ml', BEBIDA],
+  ['cerveza', 'Cerveza', 43, 0.5, 3.6, 0, [['1 lata', 330]], 'ml', BEBIDA],
 ];
 
-export const SEED_FOODS = RAW.map(([id, name, kcal, protein, carbs, fat, portions, unit]) => ({
-  id: 'fd_' + id, name, brand: '', unit: unit || 'g', kcal, protein, carbs, fat,
+export const SEED_FOODS = RAW.map(([id, name, kcal, protein, carbs, fat, portions, unit, tags]) => ({
+  id: 'fd_' + id, name, brand: '', unit: unit || 'g', tags: tags || '', kcal, protein, carbs, fat,
   portions: portions.map(([label, g]) => ({ label, g })), custom: false, archived: false,
 }));
 
 // Platos típicos como recetas que puedes editar: [id, nombre, porciones, [[alimento, g]], etiquetas]
 // Las etiquetas también cuentan al buscar: "sopa" encuentra el sancocho o el mondongo.
 // Las sopas son 1 plato hondo (≈ 350–400 ml); el agua y el caldo no suman calorías.
+// Las ensaladas son 1 porción de acompañante (la de pollo, la de atún y la de frutas, un
+// plato entero). Las bebidas son 1 vaso (≈ 300 ml); el agua y el hielo no suman.
 const SOPA = 'sopa caldo';
+const ENS = 'ensalada';
 const RAW_RECIPES = [
   ['bandeja_paisa', 'Bandeja paisa', 1, [['arroz_cocido', 150], ['frijol', 150], ['molida_res', 100], ['chicharron', 60], ['chorizo', 70], ['huevo', 50], ['tajadas', 80], ['arepa_blanca', 60], ['aguacate', 50]]],
   ['calentado', 'Calentado con huevo y arepa', 1, [['arroz_cocido', 150], ['frijol', 150], ['huevo', 50], ['arepa_blanca', 60], ['aceite', 5]]],
   ['sancocho', 'Sancocho de pollo', 1, [['muslo_pollo', 150], ['papa_cocida', 150], ['yuca_cocida', 100], ['platano_verde', 80], ['mazorca', 75]], SOPA],
   ['arroz_pollo', 'Arroz con pollo', 1, [['arroz_cocido', 200], ['pechuga_plancha', 80], ['arveja', 30], ['zanahoria', 30], ['aceite', 10]]],
   ['mazamorra_panela', 'Mazamorra con leche y panela', 1, [['mazamorra', 200], ['leche_entera', 100], ['panela', 20]]],
-  ['chocolate_leche', 'Chocolate en leche', 1, [['chocolate_mesa', 25], ['leche_entera', 250]]],
+  ['chocolate_leche', 'Chocolate en leche', 1, [['chocolate_mesa', 25], ['leche_entera', 250]], BEBIDA],
   // Sopas
   ['sancocho_res', 'Sancocho de res', 1, [['costilla_res', 100], ['papa_cocida', 120], ['yuca_cocida', 80], ['platano_verde', 80], ['mazorca', 75]], SOPA],
   ['mondongo', 'Mondongo antioqueño', 1, [['mondongo', 120], ['lomo_cerdo', 40], ['chorizo', 30], ['papa_cocida', 100], ['yuca_cocida', 50], ['zanahoria', 20], ['arveja', 20], ['cebolla', 15], ['aceite', 5]], SOPA],
@@ -154,6 +171,39 @@ const RAW_RECIPES = [
   ['sopa_platano', 'Sopa de plátano verde', 1, [['platano_verde', 100], ['papa_cocida', 50], ['tomate', 20], ['cebolla', 15], ['aceite', 5]], SOPA],
   ['crema_ahuyama', 'Crema de ahuyama', 1, [['ahuyama', 250], ['leche_entera', 60], ['cebolla', 20], ['mantequilla', 5]], 'sopa crema'],
   ['changua', 'Changua', 1, [['leche_entera', 250], ['huevo', 50], ['cebolla', 10]], SOPA],
+  // Ensaladas
+  ['ens_tomate_cebolla', 'Ensalada de tomate y cebolla con limón', 1, [['tomate', 80], ['cebolla', 30], ['limon', 10]], ENS],
+  ['ens_lechuga', 'Ensalada de lechuga, tomate y pepino', 1, [['lechuga', 40], ['tomate', 60], ['pepino', 50], ['cebolla', 15], ['limon', 10], ['aceite_oliva', 5]], ENS],
+  ['ens_repollo', 'Ensalada de repollo y zanahoria con mayonesa', 1, [['repollo', 70], ['zanahoria', 30], ['mayonesa', 15]], ENS],
+  ['ens_aguacate', 'Ensalada de aguacate, tomate y cebolla', 1, [['aguacate', 80], ['tomate', 60], ['cebolla', 20], ['limon', 10]], ENS],
+  ['ens_remolacha', 'Ensalada de remolacha y zanahoria', 1, [['remolacha', 80], ['zanahoria', 40], ['limon', 10]], ENS],
+  ['ens_rusa', 'Ensalada rusa (papa, zanahoria, arveja y mayonesa)', 1, [['papa_cocida', 100], ['zanahoria', 30], ['arveja', 30], ['mayonesa', 20]], ENS],
+  ['ens_pollo', 'Ensalada de pollo', 1, [['pechuga_plancha', 120], ['lechuga', 50], ['tomate', 60], ['pepino', 50], ['aguacate', 30], ['limon', 10], ['aceite_oliva', 5]], ENS],
+  ['ens_atun', 'Ensalada de atún', 1, [['atun_agua', 120], ['lechuga', 40], ['tomate', 60], ['cebolla', 20], ['limon', 10], ['mayonesa', 10]], ENS],
+  ['ens_frutas', 'Ensalada de frutas con helado y queso', 1, [['papaya', 60], ['banano', 50], ['pina', 40], ['mango', 40], ['fresas', 30], ['manzana', 30], ['crema_leche', 20], ['leche_condensada', 20], ['helado', 60], ['queso_campesino', 15]], 'ensalada fruta postre'],
+  // Jugos en agua y en leche, con azúcar (quítala o cámbiala en la receta si los tomas sin)
+  ['jugo_mora_agua', 'Jugo de mora en agua', 1, [['mora', 100], ['azucar', 20]], BEBIDA],
+  ['jugo_lulo_agua', 'Jugo de lulo en agua', 1, [['lulo', 100], ['azucar', 25]], BEBIDA],
+  ['jugo_maracuya_agua', 'Jugo de maracuyá en agua', 1, [['maracuya', 50], ['azucar', 25]], BEBIDA],
+  ['jugo_tomate_arbol_agua', 'Jugo de tomate de árbol en agua', 1, [['tomate_arbol', 100], ['azucar', 20]], BEBIDA],
+  ['jugo_guayaba_agua', 'Jugo de guayaba en agua', 1, [['guayaba', 100], ['azucar', 20]], BEBIDA],
+  ['jugo_mango_agua', 'Jugo de mango en agua', 1, [['mango', 120], ['azucar', 10]], BEBIDA],
+  ['jugo_pina_agua', 'Jugo de piña en agua', 1, [['pina', 120], ['azucar', 10]], BEBIDA],
+  ['jugo_fresa_agua', 'Jugo de fresa en agua', 1, [['fresas', 120], ['azucar', 15]], BEBIDA],
+  ['jugo_mora_leche', 'Jugo de mora en leche', 1, [['mora', 80], ['leche_entera', 200], ['azucar', 20]], BEBIDA],
+  ['jugo_fresa_leche', 'Jugo de fresa en leche', 1, [['fresas', 100], ['leche_entera', 200], ['azucar', 15]], BEBIDA],
+  ['jugo_guanabana_leche', 'Jugo de guanábana en leche', 1, [['guanabana', 100], ['leche_entera', 200], ['azucar', 20]], BEBIDA],
+  ['jugo_mango_leche', 'Jugo de mango en leche', 1, [['mango', 100], ['leche_entera', 200], ['azucar', 10]], BEBIDA],
+  ['jugo_tomate_arbol_leche', 'Jugo de tomate de árbol en leche', 1, [['tomate_arbol', 80], ['leche_entera', 200], ['azucar', 20]], BEBIDA],
+  ['banano_leche', 'Banano en leche (batido)', 1, [['banano', 120], ['leche_entera', 250], ['azucar', 5]], BEBIDA],
+  // Otras bebidas
+  ['limonada', 'Limonada natural', 1, [['limon', 40], ['azucar', 25]], BEBIDA],
+  ['limonada_panela', 'Limonada de panela (aguapanela con limón)', 1, [['limon', 30], ['panela', 30]], BEBIDA],
+  ['limonada_coco', 'Limonada de coco', 1, [['leche_coco', 80], ['limon', 30], ['azucar', 25]], BEBIDA],
+  ['avena_bebida', 'Avena colombiana (bebida en leche)', 1, [['leche_entera', 200], ['avena', 20], ['azucar', 15]], BEBIDA],
+  ['cafe_leche', 'Café con leche', 1, [['cafe', 100], ['leche_entera', 100], ['azucar', 10]], BEBIDA],
+  ['refajo', 'Refajo (cerveza con gaseosa)', 1, [['cerveza', 165], ['gaseosa', 165]], BEBIDA],
+  ['salpicon', 'Salpicón de frutas', 1, [['sandia', 150], ['papaya', 50], ['pina', 40], ['banano', 40], ['mango', 40], ['azucar', 10]], 'bebida fruta'],
 ];
 
 export const SEED_RECIPES = RAW_RECIPES.map(([id, name, servings, items, tags]) => ({
