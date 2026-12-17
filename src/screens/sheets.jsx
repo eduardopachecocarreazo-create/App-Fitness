@@ -7,6 +7,7 @@ import {
   useApp, Sheet, Btn, IconBtn, TextInput, NumInput, DateInput, Segmented, Chips, Label, Muted, Row, ConfirmSheet,
 } from '../ui/kit';
 import { GROUPS, KINDS, todayISO, uid, fmtNum } from '../lib/data';
+import { DemoButton, ExerciseDemoSheet } from './demo';
 import {
   saveExercise, exerciseHasHistory, saveRoutine, deleteRoutine, exerciseById, isStack,
   setBodyweight, deleteBodyweight, setMeasurement, deleteMeasurement, MEASURES,
@@ -30,8 +31,10 @@ export function ExerciseEditorSheet({ open, exercise, onClose, onSaved, z = 60 }
   const [repMin, setRepMin] = useState(8);
   const [repMax, setRepMax] = useState(12);
   const [stepKg, setStepKg] = useState(null);
+  const [demo, setDemo] = useState(false);
   useEffect(() => {
     if (!open) return;
+    setDemo(false);
     setName(exercise ? exercise.name : '');
     setKind(exercise ? exercise.kind : 'reps');
     setGroup(exercise ? exercise.group : GROUPS[0]);
@@ -54,8 +57,10 @@ export function ExerciseEditorSheet({ open, exercise, onClose, onSaved, z = 60 }
     if (onSaved) onSaved(id);
   };
   return (
+    <>
     <Sheet open={open} onClose={onClose} title={exercise ? 'Editar ejercicio' : 'Nuevo ejercicio'} z={z}
       footer={<Btn full variant="primary" onClick={save}>Guardar</Btn>}>
+      {exercise ? <DemoButton exercise={exercise} onOpen={() => setDemo(true)} style={{ alignSelf: 'flex-start' }} /> : null}
       <div>
         <Label htmlFor="ex-name">Nombre</Label>
         <TextInput id="ex-name" value={name} onChange={setName} placeholder="Ej.: Flexiones diamante" />
@@ -104,6 +109,8 @@ export function ExerciseEditorSheet({ open, exercise, onClose, onSaved, z = 60 }
         </div>
       ) : null}
     </Sheet>
+    <ExerciseDemoSheet open={open && demo} exercise={exercise} onClose={() => setDemo(false)} z={z + 10} />
+    </>
   );
 }
 

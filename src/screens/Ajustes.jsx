@@ -404,6 +404,9 @@ export default function Ajustes({ onStartTest, onRepeatOnboarding, initialPage =
       <Muted style={{ textAlign: 'center', lineHeight: 1.45, marginBottom: 8 }}>
         Los alimentos precargados traen valores aproximados. Si la etiqueta del empaque dice otra cosa, corrígelo en Alimentos.
       </Muted>
+      <Muted style={{ textAlign: 'center', lineHeight: 1.45, marginBottom: 8 }}>
+        Dibujos de los ejercicios: Everkinetic (CC BY-SA 4.0), con el músculo marcado por la app. Los muñecos los hace la app.
+      </Muted>
       {sheets}
     </main>
   );

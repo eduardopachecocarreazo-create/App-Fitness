@@ -94,6 +94,7 @@ export const DEFAULT_SETTINGS = {
   accentD: 'lime',          // neón del estilo D
   mode: 'dark',             // 'dark' | 'light' | 'system' (sigue al iPhone)
   logMode: 'list',          // 'list' = lista de series · 'single' = una serie cada vez
+  demoLook: 'anat',         // demostraciones: 'anat' = figura blanca · 'line' = líneas blancas
   restSec: 90,              // descanso por defecto
   weightStepKg: 2,          // cuánto suben/bajan los botones de kg (mancuernas)
   stack: { plateLb: 10, plates: 10 },  // columna de la máquina (la placa de arriba no se cuenta)

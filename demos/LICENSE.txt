@@ -1,0 +1,14 @@
+Dibujos de ejercicios (archivos .json de esta carpeta)
+=====================================================
+
+Los trazos vienen de Everkinetic (https://github.com/everkinetic/data),
+creados por Greg Priday, con licencia Creative Commons
+Atribución-CompartirIgual 4.0 Internacional (CC BY-SA 4.0):
+https://creativecommons.org/licenses/by-sa/4.0/deed.es
+
+Cambios hechos para App Fitness:
+- Se recortó cada dibujo a la figura y se redondearon los trazos.
+- Se añadió la silueta de la figura (para pintarla en blanco).
+- Se añadieron las zonas del músculo que trabaja (el verde de la app).
+
+Estos dibujos modificados se comparten con la misma licencia, CC BY-SA 4.0.

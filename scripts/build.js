@@ -11,7 +11,23 @@ const filesIn = (dir) => readdirSync(dir).sort().flatMap((name) => {
   const p = join(dir, name);
   return statSync(p).isDirectory() ? filesIn(p) : [p];
 });
-const sources = [...filesIn('src'), 'index.html', 'manifest.json', 'sw.js', ...filesIn('icons')];
+// Dibujos de los ejercicios (demos/): tienen su propia caché en sw.js, con la lista de
+// archivos y una versión que solo cambia si cambian ellos. Se escribe antes de calcular la
+// versión de la app, para que esta también cambie cuando cambia un dibujo.
+const DEMO_LINES = /const DEMO_CACHE = '.*?';\nconst DEMO_FILES = \[.*?\];/s;
+const demoFiles = filesIn('demos').filter((f) => f.endsWith('.json'));
+const demoHasher = createHash('sha256');
+for (const file of demoFiles) {
+  demoHasher.update(file.split('\\').join('/'));
+  demoHasher.update(readFileSync(file));
+}
+const demoUrls = demoFiles.map((f) => `./${f.split('\\').join('/')}`);
+const swBefore = readFileSync('sw.js', 'utf8');
+if (!DEMO_LINES.test(swBefore)) throw new Error('sw.js: no encuentro las líneas DEMO_CACHE / DEMO_FILES');
+writeFileSync('sw.js', swBefore.replace(DEMO_LINES,
+  `const DEMO_CACHE = 'app-fitness-demos-${demoHasher.digest('hex').slice(0, 8)}';\nconst DEMO_FILES = ${JSON.stringify(demoUrls)};`));
+
+const sources = [...filesIn('src'), 'index.html', 'manifest.json', 'sw.js', ...filesIn('icons'), ...filesIn('demos')];
 const hasher = createHash('sha256');
 for (const file of sources) {
   hasher.update(file);

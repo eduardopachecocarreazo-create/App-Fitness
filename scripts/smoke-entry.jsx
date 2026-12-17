@@ -21,6 +21,10 @@ import * as F from '../src/lib/food';
 import * as P from '../src/lib/progress';
 import Comida, { TargetSheet } from '../src/screens/Comida';
 import { AddFoodSheet, AmountSheet, FoodEditorSheet, RecipeEditorSheet, FoodsSheet } from '../src/screens/food-sheets';
+import { readdirSync, readFileSync } from 'node:fs';
+import { DEMOS, demoFor } from '../src/lib/demos';
+import { PICTOS, pictoFrame } from '../src/lib/pictos';
+import { ExerciseDemoSheet } from '../src/screens/demo';
 
 let failures = 0;
 const ok = (cond, msg) => { if (cond) console.log('  ok  ', msg); else { failures++; console.log('  FALLO', msg); } };
@@ -619,6 +623,51 @@ console.log('Ajustes: menú por grupos');
     const html = renderWith(pgd, <Ajustes initialPage={pg} onStartTest={noop} />, `Ajustes › ${pg}`, pf);
     ok(html.includes(txt) && html.includes('Ajustes</button>'), `Ajustes › ${pg}: su contenido y el botón para volver`);
   });
+}
+
+console.log('Demostraciones de los ejercicios');
+{
+  const all = normalizeData({}).exercises;
+  const demos = all.map((e) => demoFor(e));
+  ok(demos.every(Boolean), 'los 40 precargados tienen demostración');
+  ok(demoFor({ id: 'ex_mio', custom: true, name: 'Mío' }) === null, 'los creados por ti no tienen');
+  ok(Object.keys(DEMOS).length === 40 && Object.keys(DEMOS).every((k) => all.some((e) => e.id === `ex_${k}`)), 'cada demostración es de un ejercicio que existe');
+  const files = readdirSync('demos').filter((f) => f.endsWith('.json'));
+  const ek = demos.filter((x) => x.ek);
+  const pic = demos.filter((x) => x.picto);
+  ok(ek.length === 32 && pic.length === 8 && files.length === 32, '32 con dibujo de ilustrador (32 archivos) y 8 con muñeco');
+  let bad = [];
+  for (const x of ek) {
+    try {
+      const j = JSON.parse(readFileSync(`demos/${x.key}.json`, 'utf8'));
+      const hold = x.phases.length === 1;
+      const poses = hold ? [j.A] : [j.A, j.B];
+      if (!(j.w > 0 && j.h > 0) || poses.some((p) => !p || !p.sil || !p.lines.length || !p.blobs.length)) bad.push(x.key);
+      if (x.phases.some((p) => p[2] > 1 || p[3] > 1 || (!hold && !j.B))) bad.push(x.key);
+      if (/NaN|undefined/.test(JSON.stringify(j))) bad.push(x.key);
+    } catch (e) { bad.push(`${x.key} (${e.message})`); }
+  }
+  ok(!bad.length, `dibujos: archivo, dos posturas y zonas de músculo${bad.length ? ' · ' + bad.join(', ') : ''}`);
+  bad = [];
+  for (const x of pic) {
+    const n = PICTOS[x.key] ? PICTOS[x.key].poses.length : 0;
+    if (!n || x.phases.some((p) => p[2] >= n || p[3] >= n)) { bad.push(x.key); continue; }
+    for (const [, , a, b] of x.phases) for (const k of [0, 0.5, 1]) {
+      const f = pictoFrame(x.key, a, b, k);
+      if (/NaN|undefined/.test(JSON.stringify(f)) || !f.groups.length || !f.groups.some((g) => g.glows.length)) bad.push(`${x.key} ${a}→${b}`);
+    }
+  }
+  ok(!bad.length, `muñecos: cada fase sale sin errores y con el músculo marcado${bad.length ? ' · ' + bad.join(', ') : ''}`);
+  const ex = (id) => all.find((e) => e.id === id);
+  ['anat', 'line'].forEach((look) => {
+    const sd = { ...d, settings: { ...d.settings, demoLook: look } };
+    const p = renderWith(sd, <ExerciseDemoSheet open exercise={ex('ex_burpees')} onClose={noop} />, `Demostración con muñeco · ${look}`);
+    ok(p.includes('<svg') && p.includes('clipPath') && p.includes('Este ejercicio no tiene dibujo de ilustrador'), `muñeco pintado (${look})`);
+    const e = renderWith(sd, <ExerciseDemoSheet open exercise={ex('ex_press_hombros')} onClose={noop} />, `Demostración con dibujo · ${look}`);
+    ok(e.includes('Cargando dibujo') && e.includes('Everkinetic') && e.includes('Parecido: aquí con un brazo'), `dibujo: se carga aparte y lleva el crédito (${look})`);
+  });
+  const wk = renderWith(d, <Workout sessionId={s3} onClose={noop} onFinished={noop} />, 'Entreno con botón de demostración');
+  ok(wk.includes('Cómo se hace'), 'el entreno muestra «Cómo se hace»');
 }
 
 console.log(failures ? `\n${failures} FALLO(S)` : '\nTodo correcto');

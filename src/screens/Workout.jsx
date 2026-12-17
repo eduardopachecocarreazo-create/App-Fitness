@@ -8,6 +8,7 @@ import {
   useApp, Btn, IconBtn, Card, Row, Muted, Label, NumInput, Stepper, Sheet, ConfirmSheet, Chips, TextArea, TextInput, Segmented,
 } from '../ui/kit';
 import { ExercisePickerSheet } from './sheets';
+import { DemoButton, ExerciseDemoSheet } from './demo';
 import { fmtClock, fmtDateLong, fmtDateRelative, fmtDuration, fmtNum, fmtSec, KINDS, plural, round } from '../lib/data';
 import {
   sessionById, sessionTitle, exerciseById, setsOf, lastPerformance, describeSets, setLabel, placeholderFor, missingFor,
@@ -247,6 +248,7 @@ function ExerciseBlock({ index, exerciseId, session, mode, editMode, onRemove, o
   const pk = unitFor(data, ex);
   const last = lastPerformance(data, exerciseId, session);
   const prog = editMode ? null : progressionFor(data, exerciseId, session);
+  const [demoOpen, setDemoOpen] = useState(false);
   const kindText = pk ? `Máquina · placas de ${fmtNum(pk, 1)} kg` : kind === 'weight_reps' ? `Con peso · ${ex.repMin}–${ex.repMax} reps` : KINDS[kind];
   return (
     <Card style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -254,6 +256,7 @@ function ExerciseBlock({ index, exerciseId, session, mode, editMode, onRemove, o
         <div style={{ flex: 1, minWidth: 0 }}>
           <h2 style={{ margin: 0, ...t.display, fontSize: 21 * t.displayScale, lineHeight: 1.15 }}>{ex ? ex.name : 'Ejercicio'}</h2>
           <Muted style={{ marginTop: 3 }}>{ex ? `${ex.group} · ${kindText}${pk ? ` · ${ex.repMin}–${ex.repMax} reps` : ''}` : ''}</Muted>
+          <DemoButton exercise={ex} onOpen={() => setDemoOpen(true)} style={{ marginTop: 8 }} />
         </div>
         <IconBtn icon={ArrowUp} label="Mover arriba" size={36} disabled={index === 0}
           onClick={() => setData((d) => moveExercise(d, session.id, index, -1))} />
@@ -275,6 +278,7 @@ function ExerciseBlock({ index, exerciseId, session, mode, editMode, onRemove, o
       {mode === 'single'
         ? <SingleSetMode exerciseId={exerciseId} kind={kind} pk={pk} session={session} last={last} onStartRest={onStartRest} onNext={onNext} hasNext={hasNext} onFinish={onFinish} />
         : <SetListMode exerciseId={exerciseId} kind={kind} pk={pk} session={session} last={last} editMode={editMode} onStartRest={onStartRest} />}
+      <ExerciseDemoSheet open={demoOpen} exercise={ex} onClose={() => setDemoOpen(false)} />
     </Card>
   );
 }
