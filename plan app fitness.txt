@@ -292,6 +292,7 @@ Al terminar muestra tu punto de partida: calorías y proteína objetivo, cintura
    - **Libre:** empieza vacío. Botón "+ Ejercicio" con buscador sobre la lista de ejercicios.
    - **Repetir el último:** carga los ejercicios de la última sesión, mostrando lo que hiciste.
    - **Tus rutinas:** lista de rutinas guardadas (vacía al principio).
+   - **Ya entrené: anotarlo** (17-12-2026, a pedido del usuario, que a veces anota después de entrenar): ver 4.2, "Entreno anotado después".
 4. Si hay un entreno en curso (`endedAt` null), en vez de lo anterior muestra "Continuar entreno".
 5. **v1.1 · Hoy toca:** encima de "Empezar entreno", la siguiente rutina del turno (5.12) con un botón grande, y "Entrenos esta semana: 2 de 4".
 6. **v1.1 · Comida de hoy** (fase 3): calorías y proteína que te quedan, con barras. Al tocarla, va a la pestaña Comida.
@@ -322,6 +323,13 @@ Común a los dos modos:
 - Pregunta "¿Cómo te sentiste?" (1 a 5) y notas opcionales.
 - Si fue un entreno libre: "¿Guardar como rutina?" con un nombre. Crea la rutina con los ejercicios y series que hiciste.
 - Resumen: duración, series y récords nuevos.
+
+**Entreno anotado después** (17-12-2026):
+- Desde Hoy, "Ya entrené: anotarlo": se elige el día (hoy, ayer u otro) y qué se hizo (libre, igual que el último o una rutina).
+- Se abre la misma pantalla en "Lista de series", con "Anotando · fecha" en vez del reloj y sin descansos ni "hoy prueba". Lo gris es lo que seguramente hiciste: la serie de arriba o esa serie la vez anterior.
+- Escribir en una serie la marca sola (y vaciarla la desmarca); el ✓ sigue sirviendo para dar por buena una serie igual a lo gris. "Copiar anterior" también cuenta.
+- Mientras se anota queda como entreno en curso (`endedAt` null, `logged: true`): si se cierra la app, Hoy muestra "Seguir anotando".
+- Al guardar se pregunta cuánto duró (30 min a 2 h). Hoy: termina al guardar. Otro día: empieza a las 6 de la tarde. Lo que falte en una serie se rellena con lo gris; si falta algo que no se puede adivinar (los kg de un ejercicio que nunca hiciste), avisa y no guarda.
 
 ### 4.3 Progreso
 

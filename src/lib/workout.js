@@ -1,7 +1,7 @@
 // Lógica de entrenos, rutinas, ejercicios y medidas. Todas las funciones son puras:
 // reciben `data` y devuelven un `data` nuevo, para usarlas con setData(d => fn(d, ...)).
 
-import { uid, todayISO, fmtNum, fmtSec, round, weekStart, addDays, LB_KG } from './data';
+import { uid, todayISO, isoDate, parseISO, fmtNum, fmtSec, round, weekStart, addDays, LB_KG } from './data';
 
 // ---------- lecturas ----------
 export const exerciseById = (data, id) => data.exercises.find((e) => e.id === id);
@@ -168,6 +168,21 @@ export function placeholderFor(data, session, set) {
     reps: kind === 'time' ? null : reps ?? null,
     sec: kind === 'time' ? sec ?? null : null,
   });
+  // Anotando un entreno ya hecho: lo gris es lo que seguramente hiciste (la serie de
+  // arriba o esa misma serie la vez anterior), no lo que tocaría probar hoy.
+  if (session.logged) {
+    const above = setsOf(data, session.id, set.exerciseId).filter((s) => s.n < set.n && s.done);
+    const prev = above[above.length - 1];
+    const lastP = lastPerformance(data, set.exerciseId, session);
+    const lastSet = lastP ? lastP.sets.find((s) => s.n === set.n) || lastP.sets[lastP.sets.length - 1] : null;
+    const tg = set.target || {};
+    const first = (...xs) => xs.find((x) => x != null) ?? null;
+    return out(
+      first(prev && loadValue(prev, pk), lastSet && loadValue(lastSet, pk), tg.kg != null ? (pk ? round(tg.kg / pk, 2) : tg.kg) : null),
+      first(prev && prev.reps, lastSet && lastSet.reps, tg.reps, kind === 'weight_reps' ? (ex && ex.repMin) || 10 : 10),
+      first(prev && prev.sec, lastSet && lastSet.sec, tg.sec, 30),
+    );
+  }
   const earlier = setsOf(data, session.id, set.exerciseId).filter((s) => s.n < set.n && s.done);
   const today = earlier[earlier.length - 1];
   const prog = progressionFor(data, set.exerciseId, session);
@@ -182,6 +197,20 @@ export function placeholderFor(data, session, set) {
   }
   if (today) return out(loadValue(today, pk), today.reps, today.sec);
   return out(null, kind === 'weight_reps' ? (ex && ex.repMin) || 10 : 10, 30);
+}
+
+// Valores de una serie: lo escrito o, si falta, lo sugerido (ph = placeholderFor). Con
+// placas (pk), los kg salen siempre de las placas.
+export function valuesFor(set, ph, pk = null) {
+  const v = {
+    kg: set.kg ?? ph.kg ?? null, plates: set.plates ?? ph.plates ?? null,
+    reps: set.reps ?? ph.reps ?? null, sec: set.sec ?? ph.sec ?? null,
+  };
+  if (pk) {
+    if (set.plates == null && set.kg != null) v.plates = round(set.kg / pk, 2);
+    v.kg = v.plates == null ? null : round(v.plates * pk, 2);
+  }
+  return v;
 }
 
 // ¿Están los datos necesarios para dar la serie por hecha?
@@ -239,6 +268,47 @@ export const sessionRecords = (data, sessionId) => {
 const blankSet = (sessionId, exerciseId, n, target = null, done = false) => ({
   id: uid(), sessionId, exerciseId, n, kg: null, plates: null, reps: null, sec: null, rpe: null, done, isRecord: false, target,
 });
+
+const hasValues = (s) => s.kg != null || s.plates != null || s.reps != null || s.sec != null;
+
+// ---------- entreno ya hecho, anotado después (plan 4.2) ----------
+// Sin reloj ni descansos. Mientras lo anotas queda "en curso" (si cierras la app, al
+// volver sigue ahí) y al guardarlo toma el día que elegiste y la duración que digas.
+export const isLogging = (session) => !!session && !!session.logged && session.endedAt == null;
+
+// Inicio y fin: hoy, terminado ahora; otro día, empezado a las 6 de la tarde.
+export function loggedTimes(date, minutes, now = Date.now()) {
+  const ms = Math.max(1, minutes || 60) * 60000;
+  if (date >= isoDate(new Date(now))) return { startedAt: now - ms, endedAt: now };
+  const start = parseISO(date);
+  start.setHours(18, 0, 0, 0);
+  return { startedAt: start.getTime(), endedAt: start.getTime() + ms };
+}
+
+export function startLoggedSession(data, { date = todayISO(), routineId = null, fromSessionId = null, id = uid() } = {}, now = Date.now()) {
+  const next = startSession(data, { routineId, fromSessionId, id });
+  // Mientras lo anotas, la hora solo sirve para saber qué fue "la vez anterior".
+  const startedAt = date >= isoDate(new Date(now)) ? now : loggedTimes(date, 60, now).startedAt;
+  return updateSession(next, id, { date, startedAt, logged: true });
+}
+
+// La serie con lo que falte rellenado con lo gris (así se guarda al anotar después).
+export function completeSet(data, session, set) {
+  const pk = unitFor(data, set.exerciseId);
+  return { ...set, ...valuesFor(set, placeholderFor(data, session, set), pk) };
+}
+
+// Series marcadas a las que les falta un dato que no se puede adivinar (p. ej. los kg
+// de un ejercicio que nunca has hecho).
+export function loggedProblems(data, sessionId) {
+  const session = sessionById(data, sessionId);
+  if (!session) return [];
+  return setsOf(data, sessionId).filter((s) => s.done).map((s) => {
+    const ex = exerciseById(data, s.exerciseId);
+    const miss = missingFor(ex ? ex.kind : 'reps', completeSet(data, session, s), isStack(ex));
+    return miss ? `${ex ? ex.name : 'Ejercicio'}, serie ${s.n}: ${miss.toLowerCase()}` : null;
+  }).filter(Boolean);
+}
 
 export function startSession(data, { routineId = null, fromSessionId = null, id = uid() } = {}) {
   const exerciseIds = [];
@@ -329,12 +399,19 @@ export function addSet(data, sessionId, exerciseId, values = null) {
   const n = existing.length ? Math.max(...existing.map((s) => s.n)) + 1 : 1;
   const s = blankSet(sessionId, exerciseId, n, last ? last.target : null, !!(session && session.endedAt != null));
   if (values) Object.assign(s, { kg: values.kg ?? null, plates: values.plates ?? null, reps: values.reps ?? null, sec: values.sec ?? null });
+  if (isLogging(session)) s.done = hasValues(s);
   return { ...data, sets: [...data.sets, s] };
 }
 
+// Al anotar después, escribir en una serie la marca como hecha (y vaciarla, la desmarca).
 export const updateSet = (data, setId, patch) => ({
   ...data,
-  sets: data.sets.map((s) => (s.id === setId ? { ...s, ...patch } : s)),
+  sets: data.sets.map((s) => {
+    if (s.id !== setId) return s;
+    const next = { ...s, ...patch };
+    if (!('done' in patch) && isLogging(sessionById(data, s.sessionId))) next.done = hasValues(next);
+    return next;
+  }),
 });
 
 // Borra una serie y renumera las demás de ese ejercicio en esa sesión.
@@ -352,17 +429,21 @@ export function removeSet(data, setId) {
 export const doneSetsCount = (data, sessionId) => data.sets.filter((s) => s.sessionId === sessionId && s.done).length;
 
 // Termina la sesión: quita series sin marcar y ejercicios sin series hechas.
-// Si se pide, guarda lo hecho como rutina nueva.
-export function finishSession(data, sessionId, { feeling = null, notes = '', saveAsRoutine = false, routineName = '' } = {}) {
+// Si se pide, guarda lo hecho como rutina nueva. Un entreno anotado después rellena lo
+// que falte en cada serie con lo gris y toma la duración que digas (`minutes`).
+export function finishSession(data, sessionId, { feeling = null, notes = '', saveAsRoutine = false, routineName = '', minutes = null } = {}, now = Date.now()) {
   const session = sessionById(data, sessionId);
   if (!session) return data;
-  const kept = data.sets.filter((s) => s.sessionId !== sessionId || s.done);
+  const logged = isLogging(session);
+  const kept = data.sets.filter((s) => s.sessionId !== sessionId || s.done)
+    .map((s) => (logged && s.sessionId === sessionId ? completeSet(data, session, s) : s));
   const exerciseIds = session.exerciseIds.filter((exId) => kept.some((s) => s.sessionId === sessionId && s.exerciseId === exId));
+  const times = logged ? { ...loggedTimes(session.date, minutes, now), loggedMin: minutes || 60 } : { endedAt: now };
   let next = {
     ...data,
     sets: kept,
     sessions: data.sessions.map((s) =>
-      s.id === sessionId ? { ...s, exerciseIds, endedAt: Date.now(), feeling, notes, restEndsAt: null, current: 0 } : s),
+      s.id === sessionId ? { ...s, exerciseIds, ...times, feeling, notes, restEndsAt: null, current: 0 } : s),
   };
   if (saveAsRoutine && !session.routineId && !session.test) {
     const routine = routineFromSession(next, sessionId, routineName);

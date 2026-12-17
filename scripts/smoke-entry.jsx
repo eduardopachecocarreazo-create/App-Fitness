@@ -7,11 +7,11 @@ import { normalizeData, parseNum, fmtSec, fmtClock, todayISO } from '../src/lib/
 import * as W from '../src/lib/workout';
 import { ThemeContext, makeTheme, resolveMode, fieldTheme, contrast, STYLES, accentOptions } from '../src/ui/theme';
 import { AppContext } from '../src/ui/kit';
-import Hoy from '../src/screens/Hoy';
+import Hoy, { LogPastSheet } from '../src/screens/Hoy';
 import Historial from '../src/screens/Historial';
 import Ajustes from '../src/screens/Ajustes';
 import Progreso from '../src/screens/Progreso';
-import Workout from '../src/screens/Workout';
+import Workout, { FinishSheet } from '../src/screens/Workout';
 import { ExercisePickerSheet, RoutineEditorSheet, BodyweightSheet, MeasurementsSheet, ExercisesSheet, ExerciseEditorSheet } from '../src/screens/sheets';
 import Onboarding from '../src/screens/Onboarding';
 import { ProfileSheet, CycleSheet } from '../src/screens/perfil';
@@ -108,6 +108,61 @@ ok(!W.sessionById(d, s2) && !d.sets.some((x) => x.sessionId === s2), 'descartar 
 const s3 = 'ses3';
 d = W.startSession(d, { id: s3, fromSessionId: s1 });
 ok(W.setsOf(d, s3).length === 6, '"repetir el último" copia ejercicios y número de series');
+
+console.log('Entreno ya hecho, anotado después');
+const AYER = addDays(todayISO(), -1);
+// El entreno anterior (s1) fue hace dos días.
+const DAY = 86400000;
+let lg = W.deleteSession(d, s3);
+lg = { ...lg, sessions: lg.sessions.map((x) => (x.id === s1 ? { ...x, date: addDays(todayISO(), -2), startedAt: x.startedAt - 2 * DAY, endedAt: x.endedAt - 2 * DAY } : x)) };
+const lgBase = lg;
+{
+  lg = W.startLoggedSession(lg, { id: 'lg', date: AYER, fromSessionId: s1 });
+  const ls = W.sessionById(lg, 'lg');
+  ok(W.activeSession(lg).id === 'lg' && ls.logged && ls.date === AYER && W.setsOf(lg, 'lg').length === 6, 'empieza a anotar: copia los ejercicios del último, con el día elegido');
+  ok(!W.finishedSessions(lg).some((x) => x.id === 'lg') && W.isLogging(ls), 'mientras lo anotas sigue abierto (no se pierde si cierras la app)');
+  const lb = W.setsOf(lg, 'lg', 'ex_sentadilla_bulgara');
+  ok(W.placeholderFor(lg, ls, lb[2]).reps === 9 && W.placeholderFor(lg, ls, lb[0]).kg === 8, 'lo gris es lo de la vez anterior, no "hoy prueba"');
+  lg = W.updateSet(lg, lb[0].id, { kg: 10 });
+  ok(W.setsOf(lg, 'lg', 'ex_sentadilla_bulgara')[0].done, 'al escribir, la serie se marca sola');
+  ok(W.placeholderFor(lg, W.sessionById(lg, 'lg'), lb[1]).kg === 10, 'la serie de abajo sugiere lo que acabas de escribir');
+  lg = W.updateSet(lg, lb[1].id, { kg: 10, reps: 8 });
+  // Flexiones: la primera con ✓ (lo gris), la segunda se queda vacía.
+  const lf = W.setsOf(lg, 'lg', 'ex_flexiones');
+  lg = W.updateSet(lg, lf[0].id, { ...W.valuesFor(lf[0], W.placeholderFor(lg, W.sessionById(lg, 'lg'), lf[0])), done: true });
+  // Plancha: se escribe y se borra.
+  const lp = W.setsOf(lg, 'lg', 'ex_plancha');
+  lg = W.updateSet(lg, lp[0].id, { sec: 50 });
+  lg = W.updateSet(lg, lp[0].id, { sec: null });
+  ok(!W.setsOf(lg, 'lg', 'ex_plancha')[0].done, 'al vaciarla, se desmarca');
+  // Un ejercicio que nunca has hecho: sin kg no se puede adivinar.
+  lg = W.addExerciseToSession(lg, 'lg', 'ex_remo_mancuerna', 3);
+  const lr = W.setsOf(lg, 'lg', 'ex_remo_mancuerna');
+  ok(lr.length === 3 && lr.every((x) => !x.done), 'ejercicio nuevo: 3 series vacías');
+  lg = W.updateSet(lg, lr[0].id, { reps: 12 });
+  ok(W.loggedProblems(lg, 'lg').length === 1 && W.loggedProblems(lg, 'lg')[0].includes('indica los kg'), 'avisa si falta un dato que no se puede adivinar');
+  lg = W.updateSet(lg, lr[0].id, { kg: 12 });
+  lg = W.addSet(lg, 'lg', 'ex_remo_mancuerna', { kg: 12, reps: 10 });
+  ok(W.loggedProblems(lg, 'lg').length === 0 && W.setsOf(lg, 'lg', 'ex_remo_mancuerna')[3].done, '"copiar anterior" también cuenta como hecha');
+  ok(JSON.stringify(normalizeData(JSON.parse(JSON.stringify(lg)))) === JSON.stringify(normalizeData(lg)) && normalizeData(lg).sessions.find((x) => x.id === 'lg').logged, 'se guarda y se recupera igual');
+  const lgDone = W.finishSession(lg, 'lg', { minutes: 50, feeling: 4 });
+  const lf2 = W.sessionById(lgDone, 'lg');
+  const kept = W.setsOf(lgDone, 'lg');
+  ok(!W.activeSession(lgDone) && lf2.endedAt - lf2.startedAt === 50 * 60000 && new Date(lf2.startedAt).getHours() === 18 && lf2.date === AYER,
+    'guardado: el día elegido, 50 minutos');
+  ok(kept.length === 5 && kept.every((x) => x.done) && lf2.exerciseIds.length === 3 && !lf2.exerciseIds.includes('ex_plancha'), 'solo las series anotadas; la plancha vacía se quita');
+  ok(W.describeSets('weight_reps', W.setsOf(lgDone, 'lg', 'ex_sentadilla_bulgara')) === '10, 8 reps con 10 kg' && W.setsOf(lgDone, 'lg', 'ex_flexiones')[0].reps === 15,
+    'lo que faltaba se rellena con lo gris (10 kg × 10, flexiones 15)');
+  ok(W.finishedSessions(lgDone)[0].id === 'lg' && W.finishedSessions(lgDone)[1].id === s1, 'queda en su sitio por fecha (ayer va después de anteayer)');
+  // Hoy: termina ahora y empezó hace lo que dijiste.
+  const NOW = Date.now();
+  let lt = W.startLoggedSession(lgBase, { id: 'lt', routineId: d.routines[0].id }, NOW);
+  lt = W.updateSet(lt, W.setsOf(lt, 'lt', 'ex_flexiones')[0].id, { reps: 20 });
+  lt = W.finishSession(lt, 'lt', { minutes: 45 }, NOW);
+  const lts = W.sessionById(lt, 'lt');
+  ok(lts.endedAt === NOW && lts.startedAt === NOW - 45 * 60000 && lts.date === todayISO() && lts.routineId === d.routines[0].id, 'hoy: con tu rutina, termina ahora y dura 45 min');
+  ok(W.lastPerformance(lt, 'ex_flexiones', null).sets[0].reps === 20, 'cuenta como la última vez para el próximo entreno');
+}
 
 console.log('Peso y medidas');
 d = W.setBodyweight(d, todayISO(), 72.4);
@@ -527,6 +582,25 @@ let allDone = d;
 W.setsOf(d, s3, W.sessionById(d, s3).exerciseIds[0]).forEach((x) => { allDone = W.updateSet(allDone, x.id, { reps: 10, kg: 8, sec: 30, done: true }); });
 renderWith({ ...allDone, settings: single.settings }, <Workout sessionId={s3} onClose={noop} onFinished={noop} />, 'Entreno · ejercicio completo (una serie cada vez)');
 renderWith(d, <Workout sessionId={s1} onClose={noop} onFinished={noop} />, 'Editar entreno pasado');
+{
+  const wl = renderWith(lg, <Workout sessionId="lg" onClose={noop} onFinished={noop} />, 'Anotar después · entreno');
+  ok(wl.includes('Anotando') && wl.includes('Guardar') && !wl.includes('Hoy prueba') && !wl.includes('Terminar'), 'anotando: sin reloj, sin "hoy prueba", botón Guardar');
+  const single1 = { ...lg, settings: { ...lg.settings, logMode: 'single' } };
+  ok(renderWith(single1, <Workout sessionId="lg" onClose={noop} onFinished={noop} />, 'Anotar después con "una serie cada vez"').includes('Anterior'), 'anotando: siempre en lista de series');
+  const fl1 = renderWith(lg, <FinishSheet open session={W.sessionById(lg, 'lg')} now={Date.now()} onClose={noop} onDone={noop} onDiscard={noop} />, 'Anotar después · guardar');
+  ok(fl1.includes('Cuánto duró') && fl1.includes('1 h 30') && fl1.includes('series vacías'), 'guardar: pregunta la duración');
+  const bad = W.updateSet(lg, W.setsOf(lg, 'lg', 'ex_remo_mancuerna')[0].id, { kg: null });
+  ok(renderWith(bad, <FinishSheet open session={W.sessionById(bad, 'lg')} now={Date.now()} onClose={noop} onDone={noop} onDiscard={noop} />, 'Anotar después · falta un dato')
+    .includes('Te falta un dato'), 'guardar: avisa qué dato falta');
+  const empty1 = W.startLoggedSession(normalizeData({}), { id: 'le' });
+  ok(renderWith(empty1, <FinishSheet open session={W.sessionById(empty1, 'le')} now={Date.now()} onClose={noop} onDone={noop} onDiscard={noop} />, 'Anotar después · vacío')
+    .includes('Aún no has anotado'), 'guardar sin nada: lo dice');
+  const hl = renderWith(lg, <Hoy openWorkout={noop} now={Date.now()} />, 'Hoy mientras anotas');
+  ok(hl.includes('Seguir anotando') && hl.includes('Anotando un entreno'), 'Hoy: "Seguir anotando"');
+  ok(renderWith(W.deleteSession(d, s3), <Hoy openWorkout={noop} now={Date.now()} />, 'Hoy sin entreno').includes('Ya entrené: anotarlo'), 'Hoy: botón "Ya entrené: anotarlo"');
+  const lps = renderWith(d, <LogPastSheet open onClose={noop} onStart={noop} />, 'Anotar un entreno ya hecho');
+  ok(lps.includes('Qué día') && lps.includes('Igual que el último') && lps.includes(d.routines[0].name), 'elige el día y qué hiciste (libre, el último o una rutina)');
+}
 const empty = W.startSession(normalizeData({}), { id: 'e' });
 renderWith(empty, <Workout sessionId="e" onClose={noop} onFinished={noop} />, 'Entreno vacío');
 renderWith(d, <ExercisePickerSheet open onClose={noop} onPick={noop} />, 'Elegir ejercicio');

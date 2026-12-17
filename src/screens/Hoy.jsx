@@ -1,14 +1,16 @@
 // Pestaña "Hoy": peso del día, aviso de copia, qué toca hoy, empezar o continuar un
 // entreno y medidas. Plan, sección 4.1.
 
-import React, { useState } from 'react';
-import { Play, Repeat, AlertTriangle, ChevronRight, Plus, UserRound, Utensils } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Play, Repeat, AlertTriangle, ChevronRight, Plus, UserRound, Utensils, ClipboardPen } from 'lucide-react';
 import { useTheme } from '../ui/theme';
-import { useApp, H1, H2, Btn, Card, Row, Muted, Ring } from '../ui/kit';
+import { useApp, H1, H2, Btn, Card, Row, Muted, Ring, Sheet, Label, Segmented, DateInput } from '../ui/kit';
 import { BodyweightSheet, MeasurementsSheet, RoutineEditorSheet } from './sheets';
 import { ProfileSheet, PlanPreview, usePlanCreator } from './perfil';
-import { fmtDateLong, fmtDateRelative, fmtNum, fmtClock, todayISO, daysBetween, uid, plural } from '../lib/data';
-import { activeSession, finishedSessions, sessionTitle, exerciseById, startSession, todaySuggestion, MEASURES } from '../lib/workout';
+import { fmtDateLong, fmtDateRelative, fmtNum, fmtClock, todayISO, daysBetween, uid, plural, addDays } from '../lib/data';
+import {
+  activeSession, finishedSessions, sessionTitle, exerciseById, startSession, startLoggedSession, todaySuggestion, MEASURES,
+} from '../lib/workout';
 import { exportFullBackup } from '../lib/backup';
 import { dayTotals, dayTargets, dayEntries } from '../lib/food';
 import { backupDaysPending as backupPending, guidelines } from '../lib/progress';
@@ -23,6 +25,7 @@ export default function Hoy({ openWorkout, openFood, onStartTest, now }) {
   const [msOpen, setMsOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [newRoutine, setNewRoutine] = useState(false);
+  const [logOpen, setLogOpen] = useState(false);
   const createPlan = usePlanCreator();
   const today = todayISO();
   const active = activeSession(data);
@@ -41,6 +44,13 @@ export default function Hoy({ openWorkout, openFood, onStartTest, now }) {
   const start = (opts) => {
     const id = uid();
     setData((d) => startSession(d, { ...opts, id }));
+    openWorkout(id);
+  };
+  // Entreno ya hecho: se anota sin reloj ni descansos (ver LogPastSheet).
+  const startLogged = (opts) => {
+    const id = uid();
+    setData((d) => startLoggedSession(d, { ...opts, id }));
+    setLogOpen(false);
     openWorkout(id);
   };
 
@@ -103,10 +113,12 @@ export default function Hoy({ openWorkout, openFood, onStartTest, now }) {
       {active ? (
         <Card style={{ display: 'flex', flexDirection: 'column', gap: 12, borderColor: t.accentInk }}>
           <div>
-            <Muted>Entreno en curso · {fmtClock(now - active.startedAt)}</Muted>
+            <Muted>{active.logged ? `Anotando un entreno · ${fmtDateRelative(active.date)}` : `Entreno en curso · ${fmtClock(now - active.startedAt)}`}</Muted>
             <div style={{ ...t.display, fontSize: 22 * t.displayScale, marginTop: 2 }}>{sessionTitle(data, active)}</div>
           </div>
-          <Btn variant="primary" size="lg" full icon={Play} onClick={() => openWorkout(active.id)}>Continuar entreno</Btn>
+          <Btn variant="primary" size="lg" full icon={active.logged ? ClipboardPen : Play} onClick={() => openWorkout(active.id)}>
+            {active.logged ? 'Seguir anotando' : 'Continuar entreno'}
+          </Btn>
         </Card>
       ) : (
         <section style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -136,6 +148,7 @@ export default function Hoy({ openWorkout, openFood, onStartTest, now }) {
             </Card>
           ) : null}
           <Btn variant={suggested ? 'secondary' : 'primary'} size={suggested ? 'md' : 'lg'} full icon={Play} onClick={() => start({})}>Entreno libre</Btn>
+          <Btn variant="outline" full icon={ClipboardPen} onClick={() => setLogOpen(true)}>Ya entrené: anotarlo</Btn>
           {lastSession ? (
             <Card onClick={() => start({ fromSessionId: lastSession.id })} style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
               <Repeat size={20} color={t.accentInk} aria-hidden="true" style={{ flex: 'none' }} />
@@ -190,7 +203,53 @@ export default function Hoy({ openWorkout, openFood, onStartTest, now }) {
       <MeasurementsSheet open={msOpen} onClose={() => setMsOpen(false)} />
       <ProfileSheet open={profileOpen} onClose={() => setProfileOpen(false)} />
       <RoutineEditorSheet open={newRoutine} routine={null} onClose={() => setNewRoutine(false)} />
+      <LogPastSheet open={logOpen} onClose={() => setLogOpen(false)} onStart={startLogged} />
     </main>
+  );
+}
+
+// "Ya entrené: anotarlo": qué día y qué hiciste. Al elegir, se abre el entreno para
+// escribir las series, sin reloj ni descansos.
+export function LogPastSheet({ open, onClose, onStart }) {
+  const t = useTheme();
+  const { data } = useApp();
+  const today = todayISO();
+  const [day, setDay] = useState('hoy');
+  const [other, setOther] = useState(addDays(today, -2));
+  useEffect(() => { if (open) { setDay('hoy'); setOther(addDays(today, -2)); } }, [open]);
+  if (!open) return null;
+  const date = day === 'hoy' ? today : day === 'ayer' ? addDays(today, -1) : other;
+  const last = finishedSessions(data).find((s) => !s.test);
+  const next = todaySuggestion(data, today).next;
+  const go = (opts) => onStart({ ...opts, date });
+  const option = (key, title, note, opts) => (
+    <Card key={key} onClick={() => go(opts)} style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div style={{ fontSize: 15, fontWeight: 600 }}>{title}</div>
+        <div style={{ fontSize: 13, color: t.muted, marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{note}</div>
+      </div>
+      <ChevronRight size={18} color={t.muted} aria-hidden="true" />
+    </Card>
+  );
+  return (
+    <Sheet open onClose={onClose} title="Anotar un entreno ya hecho">
+      <Muted style={{ lineHeight: 1.45 }}>
+        Sin reloj ni descansos. Escribe lo que hiciste y la serie se marca sola; si fue igual a lo que sale en gris, toca ✓.
+      </Muted>
+      <div>
+        <Label>¿Qué día?</Label>
+        <Segmented label="Qué día" value={day} onChange={setDay}
+          options={[{ value: 'hoy', label: 'Hoy' }, { value: 'ayer', label: 'Ayer' }, { value: 'otro', label: 'Otro día' }]} />
+        {day === 'otro' ? <div style={{ marginTop: 8 }}><DateInput id="log-date" value={other} max={today} onChange={setOther} /></div> : null}
+      </div>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <Label>¿Qué hiciste?</Label>
+        {option('libre', 'Entreno libre', 'Añades tú los ejercicios que hiciste', {})}
+        {last ? option('last', 'Igual que el último', `${fmtDateRelative(last.date)} · ${sessionTitle(data, last)}`, { fromSessionId: last.id }) : null}
+        {data.routines.map((r) => option(r.id, r.name,
+          `${next && next.id === r.id ? 'Te tocaba esta · ' : ''}${plural(r.items.length, 'ejercicio', 'ejercicios')}`, { routineId: r.id }))}
+      </div>
+    </Sheet>
   );
 }
 

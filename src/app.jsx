@@ -151,7 +151,7 @@ export function App() {
   const theme = useMemo(() => makeTheme(st, systemMode), [themeKey]);
   useDocumentTheme(theme, data.settings.mode, loaded);
   const active = activeSession(data);
-  const now = useTicker(!!active, 1000);
+  const now = useTicker(!!active && !active.logged, 1000);
   const ctx = useMemo(() => ({ data, setData, food, setFood, toast }), [data, food, toast]);
   const inWorkout = !!(workoutId && sessionById(data, workoutId));
 
@@ -206,7 +206,9 @@ export function App() {
                 background: t.surface, color: t.text, display: 'flex', alignItems: 'center', gap: 12, textAlign: 'left',
                 boxShadow: t.shadow }}>
               <span style={{ flex: 1, minWidth: 0 }}>
-                <span style={{ display: 'block', fontSize: 12, color: t.muted }}>Entreno en curso · {fmtClock(now - active.startedAt)}</span>
+                <span style={{ display: 'block', fontSize: 12, color: t.muted }}>
+                  {active.logged ? 'Anotando un entreno ya hecho' : `Entreno en curso · ${fmtClock(now - active.startedAt)}`}
+                </span>
                 <span style={{ display: 'block', fontSize: 15, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{sessionTitle(data, active)}</span>
               </span>
               <span style={{ fontSize: 13, fontWeight: 700, color: t.accentInk, display: 'inline-flex', alignItems: 'center', gap: 4 }}>

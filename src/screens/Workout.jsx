@@ -14,6 +14,7 @@ import {
   sessionById, sessionTitle, exerciseById, setsOf, lastPerformance, describeSets, setLabel, placeholderFor, missingFor,
   updateSession, updateSet, addSet, removeSet, addExerciseToSession, removeExerciseFromSession, moveExercise,
   finishSession, deleteSession, cleanEditedSession, doneSetsCount, unitFor, loadValue, progressionFor, recordIds, STRENGTH_TEST,
+  valuesFor, isLogging, loggedProblems,
 } from '../lib/workout';
 
 // ---------- reloj y sonido ----------
@@ -57,19 +58,6 @@ function beep() {
   } catch (e) { /* sin sonido */ }
 }
 
-// Valores de una serie: lo escrito o, si falta, lo sugerido. Con placas (pk), los kg
-// salen siempre de las placas.
-const valuesFor = (set, ph, pk = null) => {
-  const v = {
-    kg: set.kg ?? ph.kg ?? null, plates: set.plates ?? ph.plates ?? null,
-    reps: set.reps ?? ph.reps ?? null, sec: set.sec ?? ph.sec ?? null,
-  };
-  if (pk) {
-    if (set.plates == null && set.kg != null) v.plates = round(set.kg / pk, 2);
-    v.kg = v.plates == null ? null : round(v.plates * pk, 2);
-  }
-  return v;
-};
 // Cambiar el peso de una serie: con placas se guardan las placas y los kg que salen.
 const loadPatch = (v, pk) => (pk ? { plates: v, kg: v == null ? null : round(v * pk, 2) } : { kg: v });
 const shortLabel = (kind, s, pk = null) => {
@@ -90,12 +78,14 @@ export default function Workout({ sessionId, onClose, onFinished }) {
   const { data, setData, toast } = useApp();
   const session = sessionById(data, sessionId);
   const editMode = !!session && session.endedAt != null;
-  const mode = editMode ? 'list' : data.settings.logMode;
+  // Anotando un entreno ya hecho: lista de series, sin reloj ni descansos.
+  const logging = isLogging(session);
+  const mode = editMode || logging ? 'list' : data.settings.logMode;
   const [picking, setPicking] = useState(false);
   const [finishing, setFinishing] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [removeEx, setRemoveEx] = useState(null);
-  const now = useNow(!!session && !editMode, 500);
+  const now = useNow(!!session && !editMode && !logging, 500);
   const firedRef = useRef(null);
 
   useEffect(() => { if (!session) onClose(); }, [!!session]);
@@ -120,7 +110,7 @@ export default function Workout({ sessionId, onClose, onFinished }) {
   const current = Math.min(session.current || 0, Math.max(0, exIds.length - 1));
   const setCurrent = (i) => setData((d) => updateSession(d, session.id, { current: i }));
   const startRest = () => {
-    if (editMode) return;
+    if (editMode || logging) return;
     setData((d) => updateSession(d, session.id, { restEndsAt: Date.now() + (d.settings.restSec || 90) * 1000 }));
   };
   const resting = !editMode && restEndsAt && restEndsAt > now;
@@ -134,13 +124,15 @@ export default function Workout({ sessionId, onClose, onFinished }) {
       <Row gap={6}>
         <IconBtn icon={ChevronDown} label={editMode ? 'Volver' : 'Minimizar el entreno'} onClick={onClose} />
         <div style={{ flex: 1, minWidth: 0 }}>
-          <Muted>{editMode ? `Editando · ${fmtDateLong(session.date)}` : `${fmtDateLong(session.date)} · ${fmtClock(now - session.startedAt)}`}</Muted>
+          <Muted>{editMode ? `Editando · ${fmtDateLong(session.date)}` : logging ? `Anotando · ${fmtDateLong(session.date)}`
+            : `${fmtDateLong(session.date)} · ${fmtClock(now - session.startedAt)}`}</Muted>
           <div style={{ ...t.display, fontSize: 22 * t.displayScale, lineHeight: 1.2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
             {sessionTitle(data, session)}
           </div>
         </div>
         {editMode
           ? <Btn variant="primary" onClick={() => { setData((d) => cleanEditedSession(d, session.id)); toast('Cambios guardados'); onClose(); }}>Listo</Btn>
+          : logging ? <Btn variant="primary" onClick={() => setFinishing(true)}>Guardar</Btn>
           : <Btn variant="outline" onClick={() => setFinishing(true)}>Terminar</Btn>}
       </Row>
       {exIds.length ? (
@@ -187,7 +179,7 @@ export default function Workout({ sessionId, onClose, onFinished }) {
         ) : null}
 
         {exIds.map((exId, i) => (i === current
-          ? <ExerciseBlock key={exId} index={i} exerciseId={exId} session={session} mode={mode} editMode={editMode}
+          ? <ExerciseBlock key={exId} index={i} exerciseId={exId} session={session} mode={mode} editMode={editMode} logging={logging}
               onRemove={() => setRemoveEx(exId)} onStartRest={startRest} onNext={() => setCurrent(i + 1)}
               hasNext={i < exIds.length - 1} onFinish={() => setFinishing(true)} />
           : <CollapsedExercise key={exId} index={i} exerciseId={exId} session={session} onOpen={() => setCurrent(i)} />))}
@@ -240,14 +232,14 @@ function CollapsedExercise({ index, exerciseId, session, onOpen }) {
 }
 
 // ---------- ejercicio abierto ----------
-function ExerciseBlock({ index, exerciseId, session, mode, editMode, onRemove, onStartRest, onNext, hasNext, onFinish }) {
+function ExerciseBlock({ index, exerciseId, session, mode, editMode, logging, onRemove, onStartRest, onNext, hasNext, onFinish }) {
   const t = useTheme();
   const { data, setData } = useApp();
   const ex = exerciseById(data, exerciseId);
   const kind = ex ? ex.kind : 'reps';
   const pk = unitFor(data, ex);
   const last = lastPerformance(data, exerciseId, session);
-  const prog = editMode ? null : progressionFor(data, exerciseId, session);
+  const prog = editMode || logging ? null : progressionFor(data, exerciseId, session);
   const [demoOpen, setDemoOpen] = useState(false);
   const kindText = pk ? `Máquina · placas de ${fmtNum(pk, 1)} kg` : kind === 'weight_reps' ? `Con peso · ${ex.repMin}–${ex.repMax} reps` : KINDS[kind];
   return (
@@ -271,20 +263,20 @@ function ExerciseBlock({ index, exerciseId, session, mode, editMode, onRemove, o
             <TrendingUp size={15} color={t.accentInk} aria-hidden="true" style={{ flex: 'none', marginTop: 1 }} />{prog.text}
           </span>
         ) : null}
-        {!last && kind === 'weight_reps' && !editMode ? (
+        {!last && kind === 'weight_reps' && !editMode && !logging ? (
           <span>Elige un peso con el que llegues a {ex.repMin}–{ex.repMax} repeticiones con buena técnica.</span>
         ) : null}
       </div>
       {mode === 'single'
         ? <SingleSetMode exerciseId={exerciseId} kind={kind} pk={pk} session={session} last={last} onStartRest={onStartRest} onNext={onNext} hasNext={hasNext} onFinish={onFinish} />
-        : <SetListMode exerciseId={exerciseId} kind={kind} pk={pk} session={session} last={last} editMode={editMode} onStartRest={onStartRest} />}
+        : <SetListMode exerciseId={exerciseId} kind={kind} pk={pk} session={session} last={last} editMode={editMode} logging={logging} onStartRest={onStartRest} />}
       <ExerciseDemoSheet open={demoOpen} exercise={ex} onClose={() => setDemoOpen(false)} />
     </Card>
   );
 }
 
 // ---------- modo "Lista de series" ----------
-function SetListMode({ exerciseId, kind, pk, session, last, editMode, onStartRest }) {
+function SetListMode({ exerciseId, kind, pk, session, last, editMode, logging, onStartRest }) {
   const t = useTheme();
   const { data, setData, toast } = useApp();
   const sets = setsOf(data, session.id, exerciseId);
@@ -323,7 +315,7 @@ function SetListMode({ exerciseId, kind, pk, session, last, editMode, onStartRes
         const ph = placeholderFor(data, session, s);
         const prev = last ? last.sets.find((x) => x.n === s.n) : null;
         const isNext = firstPending && firstPending.id === s.id && !editMode;
-        const inputStyle = s.done && !editMode ? { background: t.surfaceAlt, border: 'none' } : null;
+        const inputStyle = s.done && !editMode && !logging ? { background: t.surfaceAlt, border: 'none' } : null;
         return (
           <div key={s.id} style={{ display: 'grid', gridTemplateColumns: cols, gap: 8, alignItems: 'center' }}>
             <span style={{ ...cell, color: isNext ? t.text : t.muted, fontWeight: isNext ? 700 : 400 }}>
@@ -530,14 +522,22 @@ function RestBar({ session, now }) {
 }
 
 // ---------- terminar ----------
+// Al anotar después: cuánto duró, más o menos.
+const DURATIONS = [
+  { value: 30, label: '30 min' }, { value: 45, label: '45 min' }, { value: 60, label: '1 h' },
+  { value: 75, label: '1 h 15' }, { value: 90, label: '1 h 30' }, { value: 120, label: '2 h' },
+];
+
 const FEELINGS = [
   { value: 1, label: '1 · Fatal' }, { value: 2, label: '2 · Mal' }, { value: 3, label: '3 · Normal' },
   { value: 4, label: '4 · Bien' }, { value: 5, label: '5 · Genial' },
 ];
 
-function FinishSheet({ open, onClose, session, now, onDone, onDiscard }) {
+export function FinishSheet({ open, onClose, session, now, onDone, onDiscard }) {
   const t = useTheme();
-  const { data, setData } = useApp();
+  const { data, setData, toast } = useApp();
+  const logging = isLogging(session);
+  const [minutes, setMinutes] = useState(60);
   const [feeling, setFeeling] = useState(null);
   const [notes, setNotes] = useState('');
   const [saveRoutine, setSaveRoutine] = useState('no');
@@ -546,6 +546,7 @@ function FinishSheet({ open, onClose, session, now, onDone, onDiscard }) {
     if (!open) return;
     setFeeling(session.feeling ?? null);
     setNotes(session.notes || '');
+    setMinutes(session.loggedMin || 60);
     setSaveRoutine('no');
     setRoutineName(`Rutina ${String.fromCharCode(65 + data.routines.length)}`);
   }, [open]);
@@ -556,25 +557,45 @@ function FinishSheet({ open, onClose, session, now, onDone, onDiscard }) {
 
   if (!done) {
     return (
-      <Sheet open onClose={onClose} title="Terminar entreno"
+      <Sheet open onClose={onClose} title={logging ? 'Guardar entreno' : 'Terminar entreno'}
         footer={<>
-          <Btn full onClick={onClose}>Seguir entrenando</Btn>
+          <Btn full onClick={onClose}>{logging ? 'Seguir anotando' : 'Seguir entrenando'}</Btn>
           <Btn full variant="danger" onClick={() => { onClose(); onDiscard(); }}>Descartar</Btn>
         </>}>
-        <div style={{ fontSize: 15, lineHeight: 1.5 }}>Aún no has marcado ninguna serie como hecha, así que no hay nada que guardar.</div>
+        <div style={{ fontSize: 15, lineHeight: 1.5 }}>
+          {logging ? 'Aún no has anotado ninguna serie, así que no hay nada que guardar.' : 'Aún no has marcado ninguna serie como hecha, así que no hay nada que guardar.'}
+        </div>
       </Sheet>
     );
   }
+  const problems = logging ? loggedProblems(data, session.id) : [];
   const save = () => {
-    setData((d) => finishSession(d, session.id, { feeling, notes: notes.trim(), saveAsRoutine: saveRoutine === 'si', routineName }));
+    if (problems.length) { toast('Falta un dato: ' + problems[0]); return; }
+    setData((d) => finishSession(d, session.id, {
+      feeling, notes: notes.trim(), saveAsRoutine: saveRoutine === 'si', routineName, minutes: logging ? minutes : null,
+    }));
     onClose();
     onDone(session.id);
   };
   return (
-    <Sheet open onClose={onClose} title="Terminar entreno" footer={<Btn full variant="primary" size="lg" onClick={save}>Guardar entreno</Btn>}>
-      <div style={{ fontSize: 15 }}>{fmtDuration(now - session.startedAt)} · {plural(exercisesDone, 'ejercicio', 'ejercicios')} · {plural(done, 'serie', 'series')}</div>
-      {total - done === 1 ? <Muted>La serie sin marcar no se guardará.</Muted> : null}
-      {total - done > 1 ? <Muted>Las {total - done} series sin marcar no se guardarán.</Muted> : null}
+    <Sheet open onClose={onClose} title={logging ? 'Guardar entreno' : 'Terminar entreno'} footer={<Btn full variant="primary" size="lg" onClick={save}>Guardar entreno</Btn>}>
+      <div style={{ fontSize: 15 }}>
+        {logging ? fmtDateLong(session.date) : fmtDuration(now - session.startedAt)} · {plural(exercisesDone, 'ejercicio', 'ejercicios')} · {plural(done, 'serie', 'series')}
+      </div>
+      {logging && total - done > 0 ? <Muted>Las series vacías no se guardan.</Muted> : null}
+      {!logging && total - done === 1 ? <Muted>La serie sin marcar no se guardará.</Muted> : null}
+      {!logging && total - done > 1 ? <Muted>Las {total - done} series sin marcar no se guardarán.</Muted> : null}
+      {problems.length ? (
+        <div role="alert" style={{ fontSize: 14, lineHeight: 1.45, color: t.danger }}>
+          Te falta un dato: {problems.join(' · ')}. Escríbelo en el entreno o quita esa serie.
+        </div>
+      ) : null}
+      {logging ? (
+        <div>
+          <Label>¿Cuánto duró, más o menos?</Label>
+          <Chips label="Duración" options={DURATIONS} value={minutes} onChange={setMinutes} />
+        </div>
+      ) : null}
       <div>
         <Label>¿Cómo te sentiste?</Label>
         <Chips label="Cómo te sentiste" options={FEELINGS} value={feeling} onChange={(v) => setFeeling(v === feeling ? null : v)} />
