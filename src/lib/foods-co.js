@@ -137,6 +137,8 @@ const RAW = [
   ['malta', 'Malta', 55, 0.3, 13.5, 0, [['1 botella', 330], ['1 botella pequeña', 200]], 'ml', BEBIDA],
   ['gaseosa', 'Gaseosa (cola)', 42, 0, 10.6, 0, [['1 botella', 400], ['1 vaso', 250]], 'ml', BEBIDA],
   ['cerveza', 'Cerveza', 43, 0.5, 3.6, 0, [['1 lata', 330]], 'ml', BEBIDA],
+  // Sin etiqueta oficial a mano: ≈ 106 kcal la lata (Fitia), el resto como una light típica.
+  ['cerveza_light', 'Cerveza light (Águila Light)', 32, 0.3, 2.2, 0, [['1 lata', 330]], 'ml', BEBIDA],
 ];
 
 export const SEED_FOODS = RAW.map(([id, name, kcal, protein, carbs, fat, portions, unit, tags]) => ({
